@@ -135,8 +135,9 @@ final class LocalServer {
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
             guard let sep = line.firstIndex(of: ":") else { continue }
-            let name = line[..<sep].trimmingCharacters(in: .whitespaces).lowercased()
-            let value = line[line.index(after: sep)...].trimmingCharacters(in: .whitespaces)
+            /* 先转成 String 再 trim：Substring 上没有 trimmingCharacters(in:) */
+            let name = String(line[..<sep]).trimmingCharacters(in: .whitespaces).lowercased()
+            let value = String(line[line.index(after: sep)...]).trimmingCharacters(in: .whitespaces)
             headers[name] = value
         }
         let length = Int(headers["content-length"] ?? "0") ?? 0
