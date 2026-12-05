@@ -117,12 +117,15 @@ final class NativeEgress: NSObject {
 
     private static func cfEncoding(for charset: String) -> UInt? {
         switch charset.lowercased() {
-        case "utf-8", "utf8": return UInt(CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.UTF8.rawValue)))
+        /* ⚠️ 这两个不能用 CFStringEncodings：该枚举里没有 UTF8 / isoLatin1 这两个 case
+         * （CI 实测报 "type 'CFStringEncodings' has no member 'UTF8'"）。
+         * 它们本来就是 Foundation 的 String.Encoding 原语，直接取 rawValue。 */
+        case "utf-8", "utf8": return UInt(String.Encoding.utf8.rawValue)
         case "gbk", "gb2312", "gb18030", "x-gbk": return UInt(CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
         case "big5", "big5-hkscs": return UInt(CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.big5.rawValue)))
         case "shift_jis", "sjis": return UInt(CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.shiftJIS.rawValue)))
         case "euc-kr": return UInt(CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.EUC_KR.rawValue)))
-        case "iso-8859-1", "latin1": return UInt(CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.isoLatin1.rawValue)))
+        case "iso-8859-1", "latin1": return UInt(String.Encoding.isoLatin1.rawValue)
         default: return nil
         }
     }
