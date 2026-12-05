@@ -30,12 +30,24 @@ final class WebShellViewController: UIViewController {
 
     private let userContentController = WKUserContentController()
 
+    /// 原生抓取桥：把页面的 `/api/fetch` 从「服务器代发」改成「手机自己发」。
+    /// 见 NativeEgress.swift 头注释 —— 动机是部分书源站按出口地区整段拒绝机房 IP。
+    private let egress = NativeEgress()
+
     private lazy var webView: WKWebView = {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.userContentController = self.userContentController
         self.userContentController.add(self, name: Self.chromeBridgeName)
+        /* 抓取桥：documentStart 注入，必须在 parser-engine 之前把 window.fetch 包好 ——
+         * 晚一步的话页面拿到的已经是原生 fetch，再改它就没用了。 */
+        self.userContentController.addScriptMessageHandler(
+            self.egress, contentWorld: .page, name: NativeEgress.handlerName)
+        self.userContentController.addUserScript(WKUserScript(
+            source: NativeEgress.bridgeScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true))
         self.userContentController.addUserScript(WKUserScript(
             source: Self.chromeBridgeScript(overrideTheme: self.themeOverride),
             injectionTime: .atDocumentEnd,
@@ -65,6 +77,7 @@ final class WebShellViewController: UIViewController {
 
     deinit {
         userContentController.removeScriptMessageHandler(forName: Self.chromeBridgeName)
+        userContentController.removeScriptMessageHandler(forName: NativeEgress.handlerName)
     }
 
     override func viewDidLoad() {
