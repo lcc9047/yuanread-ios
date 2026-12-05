@@ -67,6 +67,9 @@ final class NativeEgress: NSObject {
 
     private static let bridgeCore = """
     (function () {
+      /* 打上 iOS 外壳标记：public/ios-shell.css 的所有规则都挂在 [data-shell="ios"] 下，
+       * 浏览器与安卓不加载它 —— 一份前端同时服务三端，外壳观感不能靠改公共骨架实现。 */
+      try { document.documentElement.setAttribute('data-shell', 'ios'); } catch (e) {}
       if (window.__YREAD_IOS_EGRESS__) return;
       var handlers = window.webkit && window.webkit.messageHandlers;
       var bridge = handlers && handlers.yuanreadEgress;
