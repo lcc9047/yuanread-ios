@@ -14,6 +14,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="stylesheet" href="styles.css?v=20261205b" data-page-node-id="uTJTORg7YnVJGsY3OuUwTL" />
+  <!-- iOS 外壳视觉层：只在 App 内生效（App 注入 html[data-shell="ios"]）。
+       浏览器与安卓不加载这份规则，因为所有选择器都挂在 [data-shell="ios"] 下。 -->
+  <link rel="stylesheet" href="ios-shell.css?v=20261205a" />
 </head>
 <body data-page-node-id="hSW4GtDllfIMxUIg4WOZAn">
   <div id="app" data-page-node-id="9lXASqM7AQX2UkAj5JCU9Z">

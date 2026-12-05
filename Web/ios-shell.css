@@ -1,0 +1,152 @@
+/* iOS 外壳视觉层（2026-12-05）
+ *
+ * 只做「像 iOS 原生 App」这件事，不改任何业务 DOM、不动布局骨架：
+ *   · 系统字体栈（-apple-system / SF Pro / PingFang）
+ *   · 顶栏与底栏改成 iOS 的毛玻璃条（半透明 + backdrop-filter + 发丝分隔线）
+ *   · 卡片 / 弹窗用 iOS 的圆角与底部 sheet 形态
+ *   · 触摸反馈：去掉点击高亮、保留 44pt 最小热区、拨动惯性
+ *
+ * 为什么要一段 CSS 而不是改结构：这套前端同时服务桌面浏览器、安卓和 iOS，
+ * 导航骨架（顶栏页签）是三方共用的。用 `html[data-shell="ios"]` 收口，
+ * 只有 App 内注入这个属性时才生效 —— 浏览器与安卓完全不受影响，
+ * 也就不会碰到 qa-mobile-layout / qa-page-split 那些布局断言。
+ *
+ * ⚠️ 阅读页（#reader / .reader-body）刻意不碰：正文排版由用户设置的字号/行距/主题
+ *    驱动，任何外壳级字号或行高覆盖都会破坏「用户选的排版」。
+ */
+
+html[data-shell="ios"] {
+  -webkit-text-size-adjust: 100%;
+}
+
+html[data-shell="ios"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+  text-rendering: optimizeLegibility;
+}
+
+/* ── 顶栏：毛玻璃 ───────────────────────────────────────────── */
+html[data-shell="ios"] .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--card);
+  border-bottom: 0.5px solid var(--line);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* 顶栏里的品牌字：iOS 导航栏标题是 17pt semibold，不是衬线 */
+html[data-shell="ios"] .topbar .brand {
+  font: 600 17px/1.2 -apple-system, "PingFang SC", sans-serif;
+  letter-spacing: 0;
+}
+
+/* 顶栏页签：换成 iOS 的分段控件观感（胶囊高亮，不是下划线） */
+html[data-shell="ios"] .topbar .module-nav button {
+  border-radius: 8px;
+  font: 500 14px/1 -apple-system, "PingFang SC", sans-serif;
+  padding: 6px 10px;
+  transition: background-color .18s ease, color .18s ease;
+}
+html[data-shell="ios"] .topbar .module-nav button.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+/* ── 卡片：iOS 的分组列表观感 ───────────────────────────────── */
+html[data-shell="ios"] .portal-card {
+  border-radius: 14px;
+  border-color: transparent;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 8px 24px -16px rgba(0, 0, 0, .35);
+  padding: 18px 16px;
+}
+html[data-shell="ios"] .portal-card:hover { transform: none; }
+html[data-shell="ios"] .portal-card:active { transform: scale(.985); }
+
+/* ── 弹层：底部 sheet ─────────────────────────────────────── */
+html[data-shell="ios"] dialog#modal,
+html[data-shell="ios"] dialog.account-dialog {
+  border: 0;
+  padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
+  background: var(--card);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, .18);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  position: fixed;
+  inset: auto 0 0 0;
+  animation: ios-sheet-in .26s cubic-bezier(.32, .72, 0, 1);
+}
+html[data-shell="ios"] dialog#modal::backdrop,
+html[data-shell="ios"] dialog.account-dialog::backdrop {
+  background: rgba(0, 0, 0, .32);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+@keyframes ios-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* ── 控件：44pt 热区与 iOS 圆角 ─────────────────────────────── */
+html[data-shell="ios"] button,
+html[data-shell="ios"] .btn,
+html[data-shell="ios"] input[type="button"],
+html[data-shell="ios"] input[type="submit"] {
+  border-radius: 10px;
+}
+html[data-shell="ios"] button:active { opacity: .72; }
+
+html[data-shell="ios"] input,
+html[data-shell="ios"] select,
+html[data-shell="ios"] textarea {
+  border-radius: 10px;
+  /* 16px 是 iOS 聚焦不自动放大的门槛，低于它 Safari 会缩放整页 */
+  font-size: max(16px, 1em);
+}
+
+/* ── 滚动容器：惯性 + 不把父级一起拽动 ───────────────────────── */
+html[data-shell="ios"] .chapter-list,
+html[data-shell="ios"] .book-grid,
+html[data-shell="ios"] .explore-grid,
+html[data-shell="ios"] .topbar nav {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* ── 只对 App 有意义的入口：网页版的下载链接与后台管理在手机上是噪音 ── */
+html[data-shell="ios"] .dl-entry { display: none !important; }
+html[data-shell="ios"] .topbar .module-nav button[data-page="admin"] { display: none !important; }
+
+/* ── 页面切换：淡入而不是硬切 ───────────────────────────────── */
+html[data-shell="ios"] .module.active { animation: ios-page-in .22s ease-out; }
+@keyframes ios-page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 关闭按钮：iOS 的圆形浅灰底 */
+html[data-shell="ios"] .account-dialog-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell="ios"] .module.active,
+  html[data-shell="ios"] dialog#modal,
+  html[data-shell="ios"] dialog.account-dialog {
+    animation: none;
+  }
+}
