@@ -37,6 +37,8 @@ final class WebShellViewController: UIViewController {
     /// 打包进 App 的网页根目录（`Web/`）。为 nil 说明是旧包（没带前端），退回从服务器加载。
     private let bundledWebRoot = Bundle.main.url(forResource: "Web", withExtension: nil)
     private var localServer: LocalServer?
+    /// 是否已经从「远端」兜到「内置」过 —— 只兜一次，避免失败来回弹。
+    private var fellBackToBundle = false
 
     private lazy var webView: WKWebView = {
         let config = WKWebViewConfiguration()
@@ -95,13 +97,43 @@ final class WebShellViewController: UIViewController {
         loadInitial()
     }
 
-    /// 有内置前端就起本地服务再加载 `http://127.0.0.1:<port>/index.html`；
-    /// 没有（旧包）则沿用「从服务器加载」的老路径。
+    /// 启动路径（2026-12-05 起是「远端优先 + 内置兜底」）：
+    ///   ① 先用 1.5s 探一下服务器：可达 ⇒ 直接加载线上页面（改前端不用重装 App）；
+    ///   ② 不可达 ⇒ 起本地服务，加载打包进来的 `Web/`（离线可用）。
+    /// 远端加载失败（DNS/超时/证书）时由 `didFailProvisionalNavigation` 再兜一次到内置。
     private func loadInitial() {
-        guard let root = bundledWebRoot else {
-            loadBaseURL()
-            return
+        probeRemote { [weak self] reachable in
+            guard let self else { return }
+            if reachable {
+                self.loadBaseURL()
+            } else if let root = self.bundledWebRoot {
+                self.startLocalServer(root: root)
+            } else {
+                self.loadBaseURL()
+            }
         }
+    }
+
+    /// 只探测「能不能连上」，不下载页面：HEAD 请求 + 1.5s 超时，避免弱网下白等。
+    private func probeRemote(_ done: @escaping (Bool) -> Void) {
+        var request = URLRequest(url: ServerConfig.baseURL)
+        request.httpMethod = "HEAD"
+        request.timeoutInterval = 1.5
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            let ok: Bool
+            if error != nil {
+                ok = false
+            } else if let http = response as? HTTPURLResponse {
+                ok = (200..<400).contains(http.statusCode)
+            } else {
+                ok = false
+            }
+            DispatchQueue.main.async { done(ok) }
+        }.resume()
+    }
+
+    private func startLocalServer(root: URL) {
         do {
             let server = try LocalServer(webRoot: root, upstream: { ServerConfig.baseURL })
             localServer = server
@@ -112,8 +144,7 @@ final class WebShellViewController: UIViewController {
                         self.loadBaseURL()
                         return
                     }
-                    self.currentURL = url
-                    self.loadBaseURL()
+                    self.load(url)
                 }
             }
         } catch {
@@ -405,10 +436,14 @@ final class WebShellViewController: UIViewController {
         webView.reload()
     }
 
-    private func loadBaseURL() {
+    private func load(_ url: URL) {
         hideOverlay()
-        currentURL = ServerConfig.baseURL
-        webView.load(URLRequest(url: currentURL, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
+        currentURL = url
+        webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
+    }
+
+    private func loadBaseURL() {
+        load(ServerConfig.baseURL)
     }
 
     private func showOverlay(_ message: String) {
@@ -497,6 +532,15 @@ extension WebShellViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         refreshControl.endRefreshing()
+        /* 远端页面根本没加载起来（离线、DNS 挂、证书过期）⇒ 兜到内置副本一次。
+         * 只兜一次：否则内置页面自己再失败会来回弹，比单纯报错更难排查。 */
+        let isLocal = (currentURL.host ?? "").hasPrefix("127.")
+        if !isLocal, !fellBackToBundle, let root = bundledWebRoot {
+            fellBackToBundle = true
+            NSLog("[YuanRead] 远端加载失败（%@），改用内置前端", error.localizedDescription)
+            startLocalServer(root: root)
+            return
+        }
         showOverlay(error.localizedDescription)
     }
 }
