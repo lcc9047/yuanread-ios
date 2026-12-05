@@ -34,6 +34,10 @@ final class WebShellViewController: UIViewController {
     /// 见 NativeEgress.swift 头注释 —— 动机是部分书源站按出口地区整段拒绝机房 IP。
     private let egress = NativeEgress()
 
+    /// 打包进 App 的网页根目录（`Web/`）。为 nil 说明是旧包（没带前端），退回从服务器加载。
+    private let bundledWebRoot = Bundle.main.url(forResource: "Web", withExtension: nil)
+    private var localServer: LocalServer?
+
     private lazy var webView: WKWebView = {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -45,7 +49,7 @@ final class WebShellViewController: UIViewController {
         self.userContentController.addScriptMessageHandler(
             self.egress, contentWorld: .page, name: NativeEgress.handlerName)
         self.userContentController.addUserScript(WKUserScript(
-            source: NativeEgress.bridgeScript,
+            source: NativeEgress.bridgeScript(bundled: self.bundledWebRoot != nil),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true))
         self.userContentController.addUserScript(WKUserScript(
@@ -78,6 +82,7 @@ final class WebShellViewController: UIViewController {
     deinit {
         userContentController.removeScriptMessageHandler(forName: Self.chromeBridgeName)
         userContentController.removeScriptMessageHandler(forName: NativeEgress.handlerName)
+        localServer?.stop()
     }
 
     override func viewDidLoad() {
@@ -87,7 +92,34 @@ final class WebShellViewController: UIViewController {
         setupOverlay()
         setupAddressGesture()
         observeProgress()
-        loadBaseURL()
+        loadInitial()
+    }
+
+    /// 有内置前端就起本地服务再加载 `http://127.0.0.1:<port>/index.html`；
+    /// 没有（旧包）则沿用「从服务器加载」的老路径。
+    private func loadInitial() {
+        guard let root = bundledWebRoot else {
+            loadBaseURL()
+            return
+        }
+        do {
+            let server = try LocalServer(webRoot: root, upstream: { ServerConfig.baseURL })
+            localServer = server
+            server.start { [weak self] port in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    guard let url = URL(string: "http://127.0.0.1:\(port)/index.html") else {
+                        self.loadBaseURL()
+                        return
+                    }
+                    self.currentURL = url
+                    self.loadBaseURL()
+                }
+            }
+        } catch {
+            NSLog("[YuanRead] 本地服务起不来：%@，退回服务器加载", error.localizedDescription)
+            loadBaseURL()
+        }
     }
 
     // MARK: - 组装

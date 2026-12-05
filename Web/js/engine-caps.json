@@ -1,0 +1,70 @@
+{
+  "engine": "web",
+  "declaredBy": "本文件声明**网页端**引擎（public/js/parser-engine.js）支持的规则原语能力",
+  "androidCounterpart": "android-app/app/src/main/java/com/yuanread/app/rules/EngineCaps.kt",
+  "updatedAt": "2026-09-16",
+  "scope": "只收录 extract / list / walkSegments 相关能力。url-template 与 request-option 已由既有对拍 EngineParityTest（app/src/test/resources/parity.json）覆盖，刻意不列入本清单，避免重复对拍。",
+  "declaredTruth": "本清单是**手写声明**，不是从代码推导出来的。它与实际实现是否一致，由 android-app/tools/gen-engine-parity.js 的对拍结果校验（EngineRuleParityTest 断言⑦declareCaps == measuredCaps）；声明的价值在于：一旦实现与声明不符，对拍会红。",
+  "caps": [
+    {
+      "id": "css-chain",
+      "supported": true,
+      "note": "CSS 段链：@ 分段、后代选择、直接子（tag.x → :scope >）、:contains(文本) 伪类、@css: 前缀"
+    },
+    {
+      "id": "field-seg",
+      "supported": true,
+      "note": "字段段：@text / @html / @all / @href / @src / @content，以及末段任意属性名（@title / @data-xx）"
+    },
+    {
+      "id": "index-grammar",
+      "supported": true,
+      "note": "节点索引：位置 .0 / .-1、排除 !0:2、数组 [1,3]、[!1]、区间 [1:4] / [0:5:2] / [-1:0]"
+    },
+    {
+      "id": "connector",
+      "supported": true,
+      "note": "连接符：|| 取首个有值、&& 顺序合并、%% 按列交错"
+    },
+    {
+      "id": "purify",
+      "supported": true,
+      "note": "净化段 ##正则##替换（3 个 # = 仅首个；2 个 # = 循环）"
+    },
+    {
+      "id": "b64",
+      "supported": true,
+      "note": "受控解码原语 <b64>正则：全局匹配取捕获组 1（无组取整段）→ Base64 → UTF-8，返回片段数组"
+    },
+    {
+      "id": "jsonpath-value",
+      "supported": true,
+      "note": "JSONPath 单值提取（extract 侧）：$.a.b[0].c、[*] 展开、[数字] 下标；源数据可为响应文本或已解析对象"
+    },
+    {
+      "id": "jsonpath-list",
+      "supported": true,
+      "note": "JSONPath 列表提取（list 侧）：listSingle 遇 $ 直接返回裸值数组（对象/字符串），不经 DOM 节点"
+    },
+    {
+      "id": "regex-value",
+      "supported": true,
+      "note": "正则单值提取（extract 侧）：:正则，有捕获组取组 1，否则取整段"
+    },
+    {
+      "id": "regex-list",
+      "supported": true,
+      "note": "正则列表提取（list 侧）：listSingle 遇 : 返回匹配串数组"
+    },
+    {
+      "id": "xpath-value",
+      "supported": true,
+      "note": "XPath 单值提取（extract 侧）：// 或 @XPath: 前缀，经 DOMParser + document.evaluate + ORDERED_NODE_SNAPSHOT_TYPE"
+    },
+    {
+      "id": "xpath-list",
+      "supported": false,
+      "note": "XPath 列表提取（list 侧）：listSingle 无 // 分支，会落进 CSS 段链解析并失败。与安卓端同为不支持"
+    }
+  ]
+}

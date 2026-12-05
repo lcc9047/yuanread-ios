@@ -1,0 +1,1329 @@
+:root{--ink:#28241e;--muted:#847d72;--paper:#f8f4eb;--accent:#c75d36;--line:#e8dfd0;--card:#fffdf8}
+/* 动效节奏 token（2026-10-22）：4 档，见文件内说明 */
+:root{--t-fast:.12s;--t-base:.2s;--t-slow:.3s;--t-panel:.45s}
+/* 语义色 token（2026-10-22 色值收敛）：把原先散落在 205 处硬编码里的高频值收成名字。
+   这些色**不随主题变**（错误红在夜间也该是红的），所以只在 :root 定义，主题块不覆盖它们。
+   --on-strong 是「深色底上的文字」，恒为白。 */
+:root{--on-strong:#fff;--danger:#b23b2a;--success:#258a52;--warning:#c98a00;--sunken:#f4efe3}
+/* ===== 主题皮肤变量组（2026-10-13）=====
+ * 三款主题此前**只改阅读页背景**：applyPrefs() 里一个写死的三元表达式算出 bg，再内联写到
+ * document.body.style.background —— 于是「切到夜间深色」只有正文区变暗，书架 / 搜索 / 书源 / 设置
+ * 仍是纸色，看起来像没生效。现在整套颜色由 body[data-theme] 驱动：一处定义、全站生效。
+ *
+ * ⚠️ 取值与安卓端 `android-app/.../ui/Theme.kt` 的 Paper / Night / MintPalette **逐字一致**
+ *    （那边文件头写明了这条约定）。改这里必须同步改那边，否则同一款主题在两端口味不同 —— 而这种
+ *    差异不会报错，只会让人怀疑自己记错了。
+ * ⚠️ 默认款 paper **刻意不在下面重复定义**：它就是 :root 的那一份，不写即跟随。
+ *    另外 `--reader-bg` 的默认值由 `.reader-tools` 的 var() fallback 兜着（var(--paper)），与 :root 同色。 */
+body[data-theme="mint"]{--paper:#eff5ee;--ink:#26302a;--muted:#6f7d72;--line:#d8e3d9;--card:#f8fbf8;--accent:#3f7d5b;--reader-bg:#eff5ee}
+body[data-theme="night"]{--paper:#20211f;--ink:#d9d4c8;--muted:#8c867a;--line:#3a3b35;--card:#272824;--sunken:#2f302b;--accent:#d98a66;--reader-bg:#20211f}
+/* 2026-10-13 新增三款。顺序与 `<select id="theme">` 一致（那就是唯一的清单来源，安卓侧的
+ * THEME_LIST 由 tools/gen-readerprefs-parity.js 从它生成）。
+ * ⚠️ 下面每一组都要与 android-app/.../ui/Theme.kt 的对应 Palette **逐字一致** ——
+ *    tests/qa-reader-style.js 会直接比对这两处，漂移即红。 */
+body[data-theme="oled"]{--paper:#000000;--ink:#cfcac0;--muted:#8a8279;--line:#26262a;--card:#0b0b0d;--sunken:#151517;--accent:#d98a5f;--reader-bg:#000000}
+body[data-theme="sepia"]{--paper:#f2e6cf;--ink:#3b3227;--muted:#8a7a5f;--line:#e0d0b4;--card:#fbf3e2;--sunken:#efe2c6;--accent:#a3612b;--reader-bg:#f2e6cf}
+body[data-theme="green"]{--paper:#e3eddc;--ink:#2c3527;--muted:#6e7a66;--line:#cfdec2;--card:#eef5e8;--sunken:#dbe7d2;--accent:#4a7a3c;--reader-bg:#e3eddc}
+/* 深色主题下的「硬编码浅色表面」补丁。
+ * 这些组件的底色是写死的浅色（var(--sunken) / var(--card) / #fbf7ef / #f3ece1），不走变量，深色主题下会变成
+ * 一块块亮斑。这里按主题覆盖，**刻意不逐个改回变量** —— 那是 50 处的一次性大 diff，与「小步 diff」
+ * 直接冲突，且会动到并行进行中的其它模块。 */
+:is(body[data-theme="night"],body[data-theme="oled"]) .shelf-bulkbar,
+:is(body[data-theme="night"],body[data-theme="oled"]) .view-switch,
+:is(body[data-theme="night"],body[data-theme="oled"]) .pf-line,
+:is(body[data-theme="night"],body[data-theme="oled"]) #reading-content .purify-note,
+:is(body[data-theme="night"],body[data-theme="oled"]) .purify-row,
+:is(body[data-theme="night"],body[data-theme="oled"]) .src-item:hover,
+:is(body[data-theme="night"],body[data-theme="oled"]) .adm-table th{background:var(--card)}
+:is(body[data-theme="night"],body[data-theme="oled"]) .pg-step,
+:is(body[data-theme="night"],body[data-theme="oled"]) .src-panel-h button,
+:is(body[data-theme="night"],body[data-theme="oled"]) .adm-form input,
+:is(body[data-theme="night"],body[data-theme="oled"]) .adm-reason input,
+:is(body[data-theme="night"],body[data-theme="oled"]) .adm-filters input,
+:is(body[data-theme="night"],body[data-theme="oled"]) .adm-filters select,
+:is(body[data-theme="night"],body[data-theme="oled"]) .adm-row-edit input{background:var(--card);color:var(--ink);border-color:var(--line)}
+/* 阅读页常驻两条带背景的横条：原先吃 html 级 --reader-bg 内联值，现在由上面变量组提供。
+ * `:is()` 把「两款深色」写成一条 —— 逐条展开会让选择器数量翻倍，且以后加第三款深色又要再翻一倍。 */
+body[data-theme] .reader-footer,
+:is(body[data-theme="night"],body[data-theme="oled"]) .reader-settings{background:var(--reader-bg,var(--paper))}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}.topbar{height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,5vw,72px);background:var(--card);position:sticky;top:0;z-index:2}.brand{font:bold 19px 'KaiTi','STKaiti',Kaiti,Georgia,serif;letter-spacing:.3px;background:none;border:0;color:var(--ink);cursor:pointer}.brand span{font:12px sans-serif;color:var(--accent);margin-left:7px;letter-spacing:1px}nav{display:flex;gap:17px}button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}nav button{color:var(--muted);padding:7px 1px}nav button.active{color:var(--accent);border-bottom:2px solid var(--accent)}main{max-width:1060px;margin:auto;padding:30px 24px}.page{display:none}.page.active{display:block}.section-head{display:flex;align-items:end;justify-content:space-between;margin-bottom:18px}.source-actions,.browse-controls,.category-list{display:flex;gap:10px}.browse-controls{margin-bottom:16px;align-items:center}.browse-controls select{max-width:360px}.browse-controls .view-switch{margin-left:auto}.link-go{border:0;background:none;color:var(--accent);font:13px sans-serif;cursor:pointer;padding:0 2px;margin-left:6px}.link-go:hover{text-decoration:underline}.category-list{flex-wrap:wrap;margin:14px 0}.category-list button{padding:6px 11px;border:1px solid var(--line);border-radius:4px;background:var(--card);font:13px sans-serif}.category-list button:hover{border-color:var(--accent);color:var(--accent)}.detail-head{margin:22px 0;display:flex;gap:24px;align-items:flex-start}.detail-head h1{margin:0 0 8px}.detail-head p{color:var(--muted)}.detail-cover{flex:0 0 auto;width:160px}.detail-cover img{width:100%;height:auto;border-radius:4px;display:block;background:var(--card)}.cover-placeholder{width:160px;aspect-ratio:2/3;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--muted);font:13px sans-serif;background:var(--card)}.detail-meta{flex:1;min-width:0}.detail-intro{margin:10px 0 12px;color:var(--muted);font:13.5px/1.75 sans-serif;white-space:pre-wrap;max-width:70ch}.detail-source{word-break:break-all}.detail-source a{color:var(--accent);text-decoration:none}.detail-source a:hover{text-decoration:underline}.chapter-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}.chapter-list button{background:var(--card);padding:14px;text-align:left;font:14px sans-serif}.chapter-list button:hover{color:var(--accent)}h1{font-size:22px;margin:0;font-weight:600;letter-spacing:.2px}.primary,.secondary{border-radius:4px;padding:8px 13px;font:13.5px sans-serif}.primary{background:var(--accent);color:var(--on-strong)}.secondary{border:1px solid #d4c6b4;color:var(--accent);background:var(--card)}.book-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:20px}.book{background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;cursor:pointer;transition:border-color var(--t-base)}
+/* 圆角档位落地（2026-10-22）：把 14 种取值收敛成 4/8/12 只是"去掉了野值"，
+   但如果卡片也用 4px，等于**没分档** —— 4px 在 205px 宽的卡片上几乎看不出圆角。
+   档位语义：4px 小控件（按钮/输入/标签）、8px 卡片（书/设置卡/搜索区）、12px 大块（弹窗）。 */
+.book{border-radius:8px}
+.settings-card{border-radius:8px}
+.search-block{border-radius:8px}.book:hover{border-color:var(--accent)}.cover{height:168px;background:#b9572f;padding:16px;color:var(--on-strong);display:flex;align-items:end;font-size:19px;font-weight:600;line-height:1.35;position:relative}.badge{position:absolute;top:10px;right:10px;font:11px sans-serif;padding:3px 7px;border-radius:4px;color:var(--on-strong);background:rgba(0,0,0,.6)}.badge.reading{background:var(--warning)}.badge.read{background:#3e9d5f}.badge.update{background:var(--accent);box-shadow:0 2px 8px #c75d3660}.shelf-actions{display:flex;align-items:center;gap:10px}
+/* 书架工具条回归修复（2026-10-22）：加了搜索框 + 排序下拉后总宽超过容器，
+   而 .shelf-actions 是 nowrap 的 flex ⇒ 三个按钮被压成**一列竖排单字**（截图实测）。
+   允许换行 + 按钮不参与压缩，任何宽度都不会再出现竖排。 */
+.shelf-actions{flex-wrap:wrap}
+.shelf-actions>button{flex:none;white-space:nowrap}
+/* 书架卡片等高（2026-10-22）：探索页早就把书名锁成两行（.explore-grid .book-info h3），
+   书架页漏了 ⇒ 书名/进度文字行数不同，同一行卡片底部参差不齐。这里补齐同样的处理。 */
+.book-grid .book{display:flex;flex-direction:column}
+.book-grid .book-info{flex:1;display:flex;flex-direction:column}
+.book-grid .book-info h3{min-height:2.7em;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book-grid .reading-state{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.update-status{font:12px sans-serif;color:var(--muted)}.book-info .reading-state{color:var(--accent)}.book-info{padding:15px}.book-info h3{margin:0 0 6px;font-size:16px}.book-info p{margin:0;color:var(--muted);font:13px sans-serif}.empty{border:1px solid var(--line);border-radius:4px;padding:34px 16px;text-align:center;color:var(--muted);font:14px sans-serif;background:var(--card)}.hint{color:var(--muted);font:12.5px/1.65 sans-serif;margin:8px 0}.source-list{display:grid;gap:12px;margin-top:20px}.source{padding:13px 15px;background:var(--card);border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;gap:12px}.source-dot{width:10px;height:10px;border-radius:50%;background:#45a06c}.source div{flex:1}.source h3{margin:0 0 5px;font-size:17px}.source p{margin:0;color:var(--muted);font:12px monospace}.small{font:13px sans-serif;color:var(--accent)}/* ══ 设置页：一模块一张卡（2026-12-05）══
+   原来是一列 640px 宽的竖盒子：右半屏全空、阅读偏好那张连标题都没有、卡片之间只有 14px 间距，
+   读起来是「一段长表单」而不是「几张卡」。现在：
+     · .settings-grid 两列（低于 880px 单列）——.settings-card-wide 跨两列给抓取出口/净化词这种宽模块；
+     · 每张卡 = 卡头（标题 + 右侧开关/说明，底色下沉 + 分隔线）+ 卡体（统一 16/18 内距与 14px 间距）；
+     · 卡体里成组的控件用 .settings-rows（自适应列）＋ .settings-row（标签 + 控件 + 可选说明），
+       不再依赖「label 里塞 grid」那套隐式排版 —— 那套在宽屏下会把每个控件拉成整行、卡片被迫 600px 高。
+   ⚠️ align-items:start 是必须的：否则同一行的两张卡会被拉成等高（账户卡 120px 高、旁边偏好卡 600px 高，
+      账户卡就会跟着变成 600px 的空盒子）。 */
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.settings-card{background:var(--card);border:1px solid var(--line);border-radius:8px;max-width:none;margin:0;padding:0;overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 1px 2px #0000000d}
+.settings-card-wide{grid-column:1/-1}
+.settings-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:13px 18px;border-bottom:1px solid var(--line);background:var(--sunken)}
+.settings-card-title{font:600 15px/1.4 sans-serif;margin:0;letter-spacing:.2px}
+.settings-card-note{color:var(--muted);font:12px/1.5 sans-serif}
+.settings-card-body{padding:16px 18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.settings-card-desc{margin:0;color:var(--muted);font:13px/1.7 sans-serif}
+.settings-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 22px}
+.settings-row{display:flex;flex-direction:column;gap:7px;min-width:0}
+.settings-row-inline{gap:2px}
+.settings-row-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:14px/1.4 sans-serif;color:var(--ink)}
+.settings-row-label output{color:var(--accent);font:13px/1 ui-monospace,Consolas,monospace}
+.settings-row-hint{color:var(--muted);font:12px/1.5 sans-serif}
+.settings-actions{display:flex;gap:10px;flex-wrap:wrap}
+.settings-actions button{min-height:40px;padding:8px 16px}
+.settings-switch{display:inline-flex;align-items:center;gap:8px;font:13px/1.4 sans-serif;color:var(--ink);cursor:pointer;min-height:32px}
+.settings-switch input{width:auto;margin:0;padding:0;border:0;background:none;accent-color:var(--accent);flex:none}
+.settings-card input,.settings-card select,.settings-card textarea{accent-color:var(--accent)}
+@media(max-width:880px){.settings-grid{grid-template-columns:1fr}}
+output{color:var(--accent)}dialog{border:0;border-radius:8px;padding:0;width:min(620px,calc(100% - 30px));box-shadow:0 20px 70px #0004}dialog::backdrop{background:#261d17aa}#modal-form{padding:26px}menu{padding:0;margin:22px 0 0;display:flex;justify-content:flex-end;gap:10px}menu button{padding:10px 16px;border-radius:8px}input,textarea,select{width:100%;border:1px solid #d9cfbf;border-radius:4px;padding:8px 10px;background:var(--on-strong);font:14px sans-serif}textarea{min-height:120px;resize:vertical;tab-size:2}
+textarea[name="sourceJson"]{font-family:Consolas,"SF Mono",ui-monospace,monospace;font-size:13px;line-height:1.55;min-height:340px;max-height:60vh;overflow:auto;white-space:pre}
+.search-block{margin:28px 0;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:4px}.search-block-head{font:600 14px sans-serif;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:10px}.search-pager{display:flex;align-items:center;gap:6px;margin-top:14px;flex-wrap:wrap}.pg-num{min-width:28px;height:28px;padding:0 9px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:4px;font:13px sans-serif;cursor:pointer;transition:var(--t-base)}.pg-num:hover{border-color:var(--accent);color:var(--accent)}.pg-num.active{background:var(--accent);color:var(--on-strong);border-color:var(--accent)}
+textarea[name="content"]{min-height:180px;line-height:1.6}
+/* T15：章节分页合并时插入的分隔标记，居中细线 + 灰字，不抢正文节奏 */
+#reading-content .page-break-sep{text-align:center;font-size:.85em;color:var(--muted);margin:1.4em 0;padding:.55em 0;border:0;border-top:1px dashed var(--line);letter-spacing:.5em}
+/* 模态框：dialog / form 在窗口高度紧张时可竖向滚动，避免 textarea 被外层裁断 */
+dialog{max-height:90vh}#modal-form{max-height:80vh;overflow-y:auto}.field{display:block;font:13px sans-serif;margin-top:15px}.field span{display:block;margin-bottom:6px;color:#60594f}.form-error{display:none;margin:16px 0 0;color:var(--danger);font:13px/1.5 sans-serif}.form-error.show{display:block}.reader-page{max-width:810px;margin:auto}.reader-tools,.reader-footer{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font:13px sans-serif}/* 工具条常驻视口顶部：与 .reader-footer{sticky bottom} 完全对称的同一个理由 ——
+ * 无缝续读把文档拉长到数千像素，「返回 / 加入书架 / 原网页 / 目录」若留在文档开头，
+ * 读到中段就得一路滚回顶部才用得上；「加入书架」尤其如此，它是阅读页唯一的入架入口。
+ * top 让开 .topbar 的 56px；背景与 body 同源（夜间模式不会出现一块亮底）。 */
+.reader-tools{border-bottom:1px solid var(--line);padding-bottom:15px;position:sticky;top:56px;z-index:2;background:var(--reader-bg,var(--paper))}.reader-tools button,.reader-footer button{color:var(--accent)}#reading-content{max-width:min(760px,calc(100vw - 80px));min-height:65vh;margin:0 auto;padding:45px 4px;font-size:var(--reader-font,19px);line-height:var(--reader-line,1.9);text-align:justify;overflow-wrap:break-word;word-break:break-word}#reading-content p{margin:0 0 var(--reader-para-margin,1.35em);line-height:inherit;text-align:justify;text-indent:2em;overflow-wrap:break-word;word-break:break-word}#reading-content p:last-child{margin-bottom:0}.reader-footer{border-top:1px solid var(--line);padding-top:17px}.reader-mid{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+/* 页脚中间这两行**必须单行**（2026-11-25）。
+ * `.reader-footer` 是 position:sticky;bottom:0，它的高度每变 1px，进度条与「上一章/下一章」就整体窜 1px。
+ * 实测（帧级采样）：`#chapter-progress` 的文案是「章标题 · n/N · 本章 x%」，手机上标题一长就折成 2 行
+ * （offsetHeight 16 → 34），于是页脚 67 ↔ 84 反复跳；而滚动的每一帧都在改「本章 x%」，
+ * 位数一变（9%→10%）宽度跟着变，折行与否也会翻 —— 表现为「滑动时一直抖」。
+ * 预加载状态行的宽度同样会变（「下一章已就绪 ✓」/「后 2 章已就绪 1/2」/「加载中…」），同理。
+ * 修法：两行都锁成单行 + 超长省略；`.reader-mid` 加 min-width:0 才能在 flex 里真正收缩出省略号。
+ * 这是「页脚高度必须是常量」这条不变量的实现，和 #reading-content 那套「位置完全由 JS 负责」同源。 */
+#chapter-progress{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prefetch{font:12px sans-serif;color:var(--muted);display:inline-flex;align-items:center;gap:6px;min-height:16px;line-height:16px;max-width:100%;white-space:nowrap;overflow:hidden}
+/* 预加载状态行：**占位恒定**，只切可见性（2026-11-25 修「手机上一出现预加载就跳」）。
+ * 起因（帧级采样实证，视口 390×844、离线桩书源）：每次拼接，页脚高度 84 ↔ 67/68 抖 **17px**，
+ *   与 #prefetch-state 的高度 16 ↔ 0 完全同步；同一帧里 docH 也 ±16。
+ * 机制不是「预加载本身重」，而是 updatePrefetchState() 在一次拼接内会经过一个**空态**：
+ *   flowExtend() → flowSync() → flowActiveChanged() → updatePrefetchState() 此刻下一章还没开始抓
+ *   ⇒ 走 `else{el.hidden=true;el.textContent=''}` 把文字清空、高度归 0；
+ *   紧跟的 prefetchNext() 又把「加载中/已就绪」填回来 ⇒ 高度回到 16px。
+ * .reader-footer 是 position:sticky;bottom:0 —— 它每高/矮 1px，"上一章/下一章"与章节进度条就整体上下窜 1px，
+ * 读者看到的就是「一出现预加载，底部跳一下」，每读一章抖两次。
+ * 修法：min-height 把这一行钉成常量（空态也占 16px），再用 visibility 表达「没有内容」；
+ * 顺带补掉 `[hidden]` 被作者样式 display:inline-flex 盖掉的老问题（本文件多处同型注释：作者样式的
+ * display 会盖掉 UA 的 [hidden]{display:none}）—— 显式把 display 钉回同一值，将来谁加了
+ * 全局 `[hidden]{display:none}` 也不会又把这一行变成 0 高。 */
+.prefetch[hidden]{display:inline-flex;visibility:hidden}.prefetch.ready{color:#3e9d5f}.prefetch.loading{color:var(--accent)}.prefetch.error{color:var(--danger)}.prefetch .retry{border:1px solid currentColor;border-radius:8px;padding:2px 8px;background:none;cursor:pointer;font:12px sans-serif;color:inherit}.load-error{text-align:center;padding:70px 20px;color:var(--muted);font:15px/1.8 sans-serif}.load-error button{margin-top:14px;padding:9px 20px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;color:var(--accent);font:14px sans-serif}#toc-panel{position:fixed;top:0;right:0;bottom:0;width:min(340px,84vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-12px 0 32px #5e4b3018;z-index:5;display:flex;flex-direction:column}#toc-panel[hidden]{display:none}.toc-head{display:flex;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}#toc-search{flex:1;padding:8px 12px}#close-toc{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:4px 8px}
+#toc-order{border:0;background:none;font:13px sans-serif;color:var(--muted);cursor:pointer;padding:4px 6px;white-space:nowrap}
+#toc-order:hover{color:var(--accent)}.toc-list{flex:1;overflow-y:auto;padding:10px 8px 20px}.toc-list button{display:block;width:100%;text-align:left;padding:8px 11px;border:0;background:none;border-radius:4px;font:14px/1.6 sans-serif;color:var(--ink);cursor:pointer}.toc-list button:hover{background:#f3ecdd}.toc-list button.active{background:var(--accent);color:var(--on-strong)}.toc-vol{font:12px sans-serif;letter-spacing:2px;color:var(--accent);padding:14px 12px 4px;font-weight:bold}.toc-empty{padding:22px;text-align:center;color:var(--muted);font:13px sans-serif}
+/* 长目录的「显示全部」行（2026-10-22）：窗口化渲染时出现在列表上下两端。
+   用 .toc-list 前缀提高优先级，压过 .toc-list button 的通用样式（左对齐、正文色）。 */
+.toc-list .toc-more{display:block;width:100%;border:0;background:none;color:var(--accent);font:12px/1.5 sans-serif;padding:12px 8px;cursor:pointer;text-align:center;letter-spacing:.5px}
+.toc-list .toc-more:hover{background:#f3ecdd;border-radius:4px}
+/* 详情页「开始/继续阅读」（2026-10-22）：主行动按钮，放在封面与目录之间。
+   手机上要够大好点（min-height 44px），文案带章节名，所以允许换行不截断。 */
+.detail-actions{display:flex;gap:10px;margin:0 0 18px}
+.detail-actions[hidden]{display:none}
+#detail-read{min-height:44px;padding:10px 22px;border-radius:8px;font:14px/1.4 sans-serif;max-width:100%;text-align:left}
+/* 书架搜索 + 排序（2026-10-22）：和「检查更新」等同排，高度对齐按钮（36px），
+   手机上收窄输入框宽度，避免把一排按钮挤成两行。 */
+.shelf-query{min-height:36px;width:130px;flex:0 0 130px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:13px sans-serif}
+/* 全局规则里有 `input,textarea,select{width:100%}` ⇒ 下拉会撑满整行、把工具条顶成两排。
+   这里显式收回宽度，让它按内容宽（"最近阅读"四个字 + 箭头）。 */
+.shelf-sort{min-height:36px;width:auto;flex:0 0 auto;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:13px sans-serif}
+@media(max-width:560px){.shelf-query{width:92px;flex:0 0 92px}}
+/* 书架备份卡片（2026-10-22）：标题 + 说明 + 两个按钮。按钮复用 .detail-actions 的排布，
+   但卡片里需要上边距（默认 margin-bottom 18px 在卡片内偏空）。 */
+/* 账户卡不设静态卡头：sync.js 每帧重写 #account-card 的 innerHTML（页签/用户名都在里面），
+   静态头会被一起冲掉。做法是把它注入的 .purify-head 按卡头对齐，并把卡体顶部内距归零。 */
+#account-card{padding:0 18px 16px;gap:14px}
+#account-card .purify-head{margin:0 -18px;padding:13px 18px;border-bottom:1px solid var(--line);background:var(--sunken)}
+#account-card .purify-desc,#account-card .account-status{margin:0}
+#account-card .purify-bar{padding-top:0;border-top:0}
+#library-card .hint{margin:0;font-size:13px;line-height:1.6}
+/* ── 统一 toast + 网络状态条（2026-10-22） ──
+   toast 取代了原来的 17 处 alert()：固定底部居中、单条、3 秒自动收。
+   用 property transition 而非 keyframes：中途被打断也不会卡在半透明状态。 */
+#toast-host{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:max-content;max-width:92vw}
+.toast{padding:10px 16px;border-radius:8px;background:#2c2c2a;color:var(--on-strong);font:13px/1.5 sans-serif;opacity:0;transform:translateY(6px);transition:opacity var(--t-base) ease,transform var(--t-base) ease;pointer-events:auto;max-width:92vw;overflow-wrap:break-word}
+.toast.is-in{opacity:1;transform:translateY(0)}
+.toast--error{background:#a32d2d}
+.toast--success{background:#0f6e56}
+.net-bar{background:#a32d2d;color:var(--on-strong);font:13px/1.5 sans-serif;padding:8px 18px;text-align:center}
+.net-bar[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* 触控细节（2026-10-22）：触屏设备上关掉双击缩放与点按蓝框，把小按钮的点击区补到 40px。
+   判据用 hover:none —— 只有真正没有 hover 的设备才改，桌面端键盘/鼠标行为不受影响。 */
+@media(hover:none){
+  button,a,input,select,textarea,.book,.toc-list button,#toc-order,#close-toc{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  #toc-order,#close-toc,.toc-list .toc-more{min-height:40px}
+}
+/* ── 骨架屏 + 焦点环（2026-10-22） ──
+   骨架列宽跟真实网格一致（桌面 205px / 手机 96px），所以替换成真内容时不跳版。
+   微光用 background-position 动画；prefers-reduced-motion 下退成纯色块。 */
+.skel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:20px}
+.skel-card{display:flex;flex-direction:column;gap:6px}
+.skel{background:linear-gradient(90deg,#eae7df 25%,#f4f1ea 37%,#eae7df 63%);background-size:400% 100%;border-radius:4px;animation:skel-shine 1.4s ease infinite}
+.skel-cover{aspect-ratio:.72;width:100%}
+.skel-line{height:10px}
+.skel-line--short{width:60%}
+@keyframes skel-shine{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@media(max-width:560px){.skel-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 10px}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none;background:#eae7df}}
+/* 键盘焦点：:focus-visible 只在键盘导航时出现，鼠标点击不画框 */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.book:focus-visible,.toc-list button:focus-visible{outline-offset:3px;border-radius:4px}
+/* 离线标识（2026-10-22）：整本下载完的书在封面角上标出来，否则"能不能断网读"完全看不出来 */
+.badge.offline{background:#0f6e56;color:var(--on-strong)}
+/* 详情页元信息行（2026-10-22）：来源 / 章数 / 是否已在书架 —— 决定"要不要读它"的三件事 */
+.detail-meta-extra{font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+/* 阅读统计（2026-10-22）：键值两列，最后一行不带分隔线 */
+.stat-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font:14px/1.5 sans-serif}
+.stat-row:last-child{border-bottom:0}
+.stat-row span{color:var(--muted)}
+.stat-row b{font-weight:500}
+/* ── 章节内查找（2026-10-22） ──
+   高亮走 CSS Custom Highlight API（`::highlight(名字)`），配合 reader.js 的
+   `CSS.highlights.set('yr-find', ...)`。注意：这是**伪元素式高亮**，不会在正文里生成任何节点，
+   所以完全不影响 flow 的滚动锚定。两档配色：所有命中淡黄，当前命中橙色。 */
+::highlight(yr-find){background:#ffe082;color:#2c2c2a}
+::highlight(yr-find-active){background:#ff9800;color:#1a1a1a}
+.find-bar{position:sticky;top:0;z-index:30;display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.find-bar[hidden]{display:none}
+.find-bar input{flex:1;min-width:0;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:14px sans-serif}
+.find-count{font:12px sans-serif;color:var(--muted);min-width:54px;text-align:center;flex:none}
+.find-bar button{min-height:36px;min-width:36px;padding:4px 8px;flex:none}
+/* 动效减弱（2026-10-22）：原来只有两处单独写了 prefers-reduced-motion，18 个 transition 没覆盖。
+   统一压到 0.01ms —— 不是删掉动效类，而是让它们瞬时完成，避免布局跳变。 */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+}@media(max-width:560px){main{padding:28px 18px}
+/* 手机上的书籍网格统一 3 列（2026-10-22）。
+ * 起因：封面改成竖版（cover--poster，比例 0.72）后，`.book-grid` 原来的
+ * `minmax(205px,1fr)` 在手机可用宽 ~394px 下**只能排 1 列** ⇒ 一张封面占满一屏，
+ * 用户看到的就是"一屏一本书"的大色块。
+ * 取 96px 而不是 104px 的原因：搜索结果也复用 `.book-grid`，但它嵌在
+ * `.search-block`（padding 16px）里，可用宽度少 32px ⇒ 104px 只有 2 列、96px 才稳落 3 列。
+ * 校验：书架 394px → 96×3+20=308 ≤ 394（4 列需 414，排不下）＝3 列；
+ *       搜索 326px → 96×3+20=308 ≤ 326 ＝3 列。
+ * 桌面端不动（205px 还是 2~4 列，竖版封面比例正常）。 */
+.book-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 10px}
+#recent-list{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 10px}.topbar{padding:0 18px}.brand span{display:none}.cover{height:145px}.source-actions{gap:6px}.source-actions button{padding:9px 10px}.browse-controls{flex-wrap:wrap}#reading-content{max-width:100%;padding-left:0;padding-right:0;overflow-wrap:break-word}}.search-fail{color:var(--danger);font:12px/1.6 sans-serif}.search-block{margin:0 0 26px}.search-block-head{font:13px sans-serif;letter-spacing:1px;color:var(--accent);margin:0 0 10px}.next-content-wrap{text-align:center;margin:34px 0 10px}.next-content-wrap button{border:1px solid var(--line);border-radius:4px;background:var(--card);padding:8px 20px;color:var(--accent);font:14px sans-serif;cursor:pointer}.next-content-wrap button:hover{border-color:var(--accent)}.next-content-wrap button+button{margin-left:16px}
+.toc-list button,.chapter-list button{content-visibility:auto;contain-intrinsic-size:auto 34px}
+.check-chip{display:inline-block;margin-left:8px;padding:1px 6px;border-radius:4px;font:11px/1.6 sans-serif;vertical-align:2px;font-weight:500}.check-chip[data-state="ok"]{background:rgba(42,157,95,.13);color:var(--success)}.check-chip[data-state="bad"]{background:rgba(192,57,43,.12);color:var(--danger)}.check-chip[data-state="warn"]{background:rgba(224,154,20,.15);color:var(--warning)}.check-chip[data-state="running"]{background:rgba(47,111,214,.13);color:#2f6fd6}.check-chip[data-state="idle"]{background:rgba(120,120,120,.1);color:#999}.check-report{display:grid;gap:3px;margin-top:5px;max-width:560px}.check-report[hidden]{display:none}.check-head{font-size:11px;color:#aaa;margin-bottom:2px}.check-row{display:flex;gap:8px;font-size:12px;line-height:1.7;color:#555;min-width:0}.check-row b{flex:none;width:132px;font-weight:500}.check-row.ok b{color:var(--success)}.check-row.bad b{color:var(--danger)}.check-row span{min-width:0;word-break:break-all}\n.source.disabled{opacity:.55}.cf-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.cf-actions .small{padding:5px 12px;border-radius:4px;text-decoration:none;display:inline-block}.cf-actions a{background:rgba(47,111,214,.08);color:#185FA5}.cf-actions button{background:rgba(192,57,43,.1);color:var(--danger);border:none;cursor:pointer;font:inherit}.cf-actions a:hover{background:rgba(47,111,214,.16)}.cf-actions button:hover{background:rgba(192,57,43,.18)}.cf-hint{margin:8px 0 0;color:#888;font-size:12px;line-height:1.6}.cf-hint code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;color:#5F5E5A}
+/* T20 书源网络策略标签：可点击循环切换（跟随全局 → 走代理 → 直连） */
+.proxy-chip{cursor:pointer;border:1px solid transparent;transition:background var(--t-base),border-color var(--t-base);user-select:none}
+.proxy-chip:hover{border-color:currentColor;opacity:.85}
+.proxy-chip:active{transform:translateY(1px)}
+.proxy-chip::after{content:" ⇄";font-size:10px;opacity:.55}
+/* 发现页：搜索区与页面标题同行置于最顶，分类区独立成块在下方 */
+/* 搜索页：标题行右侧放搜索栏（窄屏整行折下）；结果区随页面自然滚动 ——
+ * 它现在独占一页，原先那套「固定高度内滚」是为了把下方的分类浏览留在视口里，已随拆页一起撤掉。
+ * display:flex 是被补上的：input 上早就写了 flex:1，但父容器不是 flex，那条规则一直是死的。 */
+.search-head{flex-wrap:wrap;gap:12px 22px;align-items:flex-end;margin-bottom:20px}
+.search-bar{display:flex;gap:10px;align-items:center;flex:1 1 320px;min-width:250px;margin:0}
+.search-bar input{flex:1}
+
+@media(max-width:560px){.search-bar{flex:1 1 100%}}
+/* 书架删除：单本 ✕ 与批量管理模式 */
+.book{position:relative}
+.book-del{position:absolute;top:10px;left:10px;z-index:2;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:50%;background:rgba(0,0,0,.45);color:var(--on-strong);font:14px/1 sans-serif;opacity:0;transition:opacity var(--t-base),background var(--t-base)}
+.book:hover .book-del,.book:focus-within .book-del{opacity:1}
+.book-del:hover{background:var(--danger)}
+@media(hover:none){.book-del{opacity:1}}
+.book-check{display:none;position:absolute;top:10px;left:10px;z-index:2;width:24px;height:24px;border-radius:50%;border:2px solid var(--on-strong);background:rgba(0,0,0,.35);color:transparent;font:14px/1 sans-serif;text-align:center;pointer-events:none}
+#book-grid.managing .book-check{display:flex;align-items:center;justify-content:center}
+#book-grid.managing .book-del{display:none}
+.book.selected{outline:2px solid var(--accent);outline-offset:2px}
+.book.selected .book-check{background:var(--accent);border-color:var(--accent);color:var(--on-strong)}
+.shelf-bulkbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;padding:10px 14px;background:var(--sunken);border:1px solid var(--line);border-radius:4px}
+.shelf-bulkbar[hidden]{display:none}/* 作者样式的 display 会盖掉 UA 的 [hidden]{display:none}，必须显式补回 */
+.shelf-bulkbar #shelf-sel-count{font:600 13px sans-serif;color:var(--muted);margin-right:auto}
+.shelf-bulkbar .secondary{padding:7px 12px;font-size:13px}
+.shelf-bulkbar .secondary:disabled{opacity:.45;cursor:not-allowed}
+button.danger,#modal-save.danger{background:var(--danger);border-color:var(--danger);color:var(--on-strong)}
+/* 浏览页：结果视图切换（网格 / 列表）。页面 h1 已说明这是「浏览」，不再重复一个「分类浏览」小标题。 */
+.view-switch{display:flex;gap:3px;padding:3px;background:var(--sunken);border:1px solid var(--line);border-radius:4px}
+.view-switch .view-btn{padding:4px 12px;border-radius:4px;color:var(--muted);font:13px/1 sans-serif;transition:var(--t-base)}
+.view-switch .view-btn:hover{color:var(--accent)}
+.view-switch .view-btn.active{background:var(--accent);color:var(--on-strong)}
+/* 分类结果：每页 9 本。
+ * 列数改成按最小宽度自适应（原来硬写 3 列）：有了封面图之后，桌面 3 列会让每张封面
+ * 撑到 325×451px —— 一页 9 本要滚三屏，「挑书」变成「翻页」。按 140px 最小宽自动铺，
+ * 桌面 6 列、手机 3 列，一屏能看到的书名从 9 个变成 18 个，翻页次数减半。
+ * ⚠️ 下面两条 @media 里的 .explore-grid 覆盖（2 列 / 1 列）必须一起去掉：
+ *    它们会把自适应的结果按视口宽度再压回去，手机上变成一列大封面。 */
+.explore-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px 14px}
+/* 列表视图：每行一本，整行可点进详情 */
+.book-list{display:flex;flex-direction:column;gap:10px}
+.book-row{display:flex;align-items:center;gap:14px;padding:11px 14px;background:var(--card);border:1px solid var(--line);border-radius:4px;cursor:pointer;transition:border-color var(--t-base)}
+.book-row:hover{border-color:var(--accent)}
+.book-row .row-idx{flex:0 0 30px;text-align:center;color:var(--muted);font:12px/1 sans-serif}
+.book-row .row-main{flex:1;min-width:0}
+.book-row .row-main h3{margin:0 0 5px;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-row .row-main p{margin:0;color:var(--muted);font:13px/1.6 sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-row .row-go{flex:0 0 auto;color:var(--accent);font:13px sans-serif}
+/* 分类结果分页条 */
+.explore-pager{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:22px 0 4px}
+/* 分页条（分类结果 + 详情页章节目录）用 hidden 控制显隐：必须显式补 [hidden]，
+   否则上面这条 display:flex 会盖掉 UA 的 [hidden]{display:none}，空分页条会常显成一段 22px 空白 */
+.explore-pager[hidden]{display:none}
+.pg-step{min-width:30px;height:30px;padding:0 12px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;font:13px sans-serif;cursor:pointer;transition:var(--t-base)}
+.pg-step:hover:not([disabled]){border-color:var(--accent);color:var(--accent)}
+.pg-step[disabled]{opacity:.45;cursor:not-allowed}
+.pg-gap{color:var(--muted);padding:0 2px;font:13px sans-serif}
+.pg-info{margin-left:auto;color:var(--muted);font:13px sans-serif}
+@media(max-width:560px){.book-row .row-go{display:none}.pg-info{margin-left:0;flex:1 1 100%}}
+/* ===== T21 净化词管理（设置页） ===== */
+.purify-card{max-width:none;margin:0}
+/* .purify-head / .purify-title 现在由 sync.js 注入到账户卡里，保留这两个类名（脚本与基准都靠它），
+   样式对齐 .settings-card-head：它是账户卡的卡头。 */
+.purify-head{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap}
+.purify-title{font:600 15px/1.4 sans-serif;margin:0;letter-spacing:.2px}
+.purify-desc{margin:0;color:var(--muted);font:13px/1.7 sans-serif}
+.purify-desc b{color:var(--accent)}
+.settings-card label.purify-enable{display:flex;align-items:center;gap:7px;margin:0;font:13px sans-serif;grid-template-columns:none;white-space:nowrap}
+.settings-card label.purify-enable input{width:auto;padding:0;margin:0;border:0;background:none;grid-column:auto}
+.purify-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.purify-add input{flex:1 1 190px;width:auto}
+.purify-add select{flex:0 0 106px;width:auto}
+.purify-add .primary{flex:0 0 auto;padding:10px 18px}
+.purify-error{margin:0;color:#4a6b3f;font:13px/1.6 sans-serif}
+.purify-error.bad{color:var(--danger);font-weight:600}
+.purify-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:13px}
+.purify-count{color:var(--muted);font:13px sans-serif;margin-right:auto}
+.purify-bar .secondary{padding:7px 12px;font-size:13px}
+.purify-list{display:flex;flex-direction:column;gap:7px}
+.purify-empty{margin:0;color:var(--muted);font:13px/1.7 sans-serif;padding:8px 0}
+.purify-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:#fbf7ef;border:1px solid var(--line);border-radius:4px;padding:7px 9px}
+.purify-row.off{opacity:.5}
+.purify-row .purify-word{flex:1 1 170px;width:auto;padding:7px 9px;font-size:13px}
+.purify-row select{flex:0 0 104px;width:auto;padding:7px 6px;font-size:13px}
+.purify-row label.purify-enable{font-size:12px;color:var(--muted)}
+.purify-row .purify-del{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:#efe6d5;border:1px solid var(--line);color:#8a7c68;font:13px/1 sans-serif}
+.purify-row .purify-del:hover{background:var(--danger);border-color:var(--danger);color:var(--on-strong)}
+.purify-off .purify-add,.purify-off .purify-list,.purify-off .purify-test{opacity:.5}
+.purify-test{border-top:1px solid var(--line);padding-top:12px;font:13px sans-serif}
+.purify-test summary{cursor:pointer;color:var(--muted)}
+.purify-test textarea{margin:10px 0 8px;font:13px/1.6 monospace}
+.purify-test .secondary{padding:7px 12px;font-size:13px}
+.purify-test-out{margin-top:10px;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.pf-line{border-radius:4px;padding:4px 8px;font:13px/1.6 sans-serif;background:var(--sunken);overflow-wrap:break-word}
+.pf-line span{margin-left:10px;font-size:11px;color:var(--muted);white-space:nowrap}
+.pf-drop{background:#f7dcd6;color:#8f2f21;text-decoration:line-through}
+.pf-drop span{color:var(--danger);text-decoration:none}
+.pf-edit{background:#e6efe4;color:#2f5a2a}
+/* 阅读页底部的净化提示：不抢正文节奏（text-indent 需显式归零，否则被 #reading-content p 的 2em 缩进带偏） */
+#reading-content .purify-note{margin:26px 0 0;padding:9px 12px;border-radius:4px;background:var(--sunken);color:var(--muted);font:12px/1.6 sans-serif;text-align:center;text-indent:0;letter-spacing:0}
+@media(max-width:560px){.purify-add input{flex:1 1 100%}.purify-add select{flex:1 1 calc(50% - 4px)}.purify-row .purify-word{flex:1 1 100%}.purify-card{max-width:100%}}
+/* ===== 无缝续读：章节流（预加载 + 到底自动拼接下一章） =====
+ * #reading-content 内只放正文段（.chap-seg），换章按钮与状态提示放在其外的 #flow-tail，
+ * 这样 #reading-content 的文本/段落断言仍然只反映「正文」。
+ * overflow-anchor:none —— 位置完全由 JS 负责（flowRender 按锚点恢复 + flowMutateDom 守住不变量），
+ * 浏览器自动滚动锚定两个方向都会出错，必须关干净：
+ *   ① 回收旧章节会移除视口上方的内容 → 浏览器补偿与 flowRender 的补偿叠加（双重补偿 → 视口跳动）；
+ *   ② **正文下方的元素也必须一起排除**。只关正文容器的话，滚动锚定的锚点会被赶到正文之下
+ *      （尾部提示 #flow-tail / 页脚 .reader-footer）—— 而「往正文末尾插内容」正是把这两个元素推下去的动作，
+ *      浏览器为了保持锚点的屏幕位置，会把 scrollY 一起推下去：视口被甩到**新的文档底部**，
+ *      也就是刚拼进来那一章的末尾。用户口径：「正在预加载下一章，会跳到下一章的最末尾，导致一直在预加载下一章」。
+ *      实测（4 段/章、视口 900、占位段 135px）：插占位段 y 381→614、正文落地 614→852，
+ *      两次都精确落在新的 maxY（614 = 1514-900、852 = 1752-900）；
+ *      而视口不在底部时做同样操作，y 完全不动 —— 「每次增长都恰好跟到新底部」就是「锚点在正文之下」的指纹。
+ *      把这两块排除后，锚点只能落到 section#reader 及以上（正文变高不会推动它们），行为恢复正常。
+ * 2026-11-03 复现复发（预加载落地→视口贴在加载章末尾）⇒ 把 #reader 自己也排除：阅读页里**不留任何**
+ *      可锚定的节点，位置完全由 JS 负责。11-02 新增的沉浸态会 display:none 掉 .topbar、悬浮仓是 fixed，
+ *      都是「让文档瞬间变矮」的动作，只要还有可锚定点就可能被重新选中。 */
+#reading-content,.chap-seg,#flow-tail,.reader-footer,#reader{overflow-anchor:none}
+.chap-seg + .chap-seg{margin-top:6px}
+.chap-sep{display:flex;align-items:center;gap:14px;margin:54px 0 30px;font:600 15px/1.4 "Noto Serif SC","Songti SC",serif;color:var(--muted);text-align:center;text-indent:0;letter-spacing:.02em}
+.chap-sep::before,.chap-sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.chap-sep span{flex:0 0 auto;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chap-loading{margin:44px 0;padding:22px 0;text-align:center;color:var(--muted);font:14px/1.7 sans-serif;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+.chap-loading::after{content:"…";animation:chap-blink 1.2s infinite}
+@keyframes chap-blink{0%,100%{opacity:.3}50%{opacity:1}}
+.chap-fail{margin:38px 0 8px;padding:18px 18px;text-align:center;color:var(--danger);font:14px/1.8 sans-serif;border:1px solid #e6c8c0;border-radius:4px;background:#fbf1ee}
+.chap-fail .secondary{margin-top:12px}
+.flow-tail[hidden]{display:none}
+.flow-hint{margin:34px 0 0;text-align:center;color:var(--muted);font:13px/1.7 sans-serif}
+/* 页脚常驻视口底部：无缝续读把文档拉长到多章（数千像素），换章按钮 / 章节进度 / 「下一章已就绪」
+ * 若留在文档末尾，就要一路滚到最后才能看到，而「滚到底」又会立刻自动接上下一章——等于看不见也用不上。
+ * 背景用 --reader-bg（applyPrefs 里与 body 背景同源），夜间模式不会出现一块亮底；与顶部 .topbar{sticky top} 对称。 */
+.reader-footer{position:sticky;bottom:0;z-index:3;background:var(--reader-bg,var(--paper));padding-bottom:12px}
+/* 页脚 sticky 到底之后，它的「自然位置」仍在文档末尾之前 —— main 的 padding-bottom
+   （--page-gap-b + 安全区）在页脚下方留出一条缝，被页脚遮住的最后几行正文从这里露出来。
+   真机上安全区还要叠 34px（iPhone），合计约 64px，正好露出整行字：用户口径「最下方的状态栏穿了」。
+   修法：用一层与页脚同色的绝对定位假底把这条缝盖住。
+   ⚠️ 刻意**不**改布局高度（负 margin / 去掉 main 的 padding）：那会改变文档总高，
+      而 flow.js 的「是否到底、要不要接下一章」是按文档高度算的 —— 视觉问题就用视觉手段解决。
+   与上面 .reader-progress-bar 同一套路：sticky 本身就是 positioned，绝对定位子元素以它为包含块。 */
+.reader-footer::after{content:"";position:absolute;left:0;right:0;top:100%;height:calc(var(--page-gap-b) + env(safe-area-inset-bottom,0px));background:var(--reader-bg,var(--paper));pointer-events:none}
+/* ===== T24 后台控制（操作日志 / 常用参数 / 权限）===== */
+.adm-card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 18px;margin-bottom:16px;max-width:1000px}
+.adm-card-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.adm-h2{font-size:17px;margin:0;font-weight:600}
+.adm-h3{font-size:14px;margin:0 0 8px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px}
+
+.adm-desc{margin:0 0 14px;color:var(--muted);font:13px/1.75 sans-serif}
+.adm-desc b{color:var(--accent)}
+.adm-desc code,.adm-row-name code,.adm-code{font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,.05);padding:1px 5px;border-radius:4px}
+.adm-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.adm-actions button,.adm-form button,.adm-pager button,.adm-filters button{padding:6px 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);font:13px sans-serif;color:var(--ink);cursor:pointer;transition:var(--t-base)}
+.adm-actions button:hover:not(:disabled),.adm-pager button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.adm-actions button.primary,.adm-form button.primary,.adm-row-edit button.primary{padding:7px 15px;background:var(--accent);border-color:var(--accent);color:var(--on-strong);font:13px sans-serif}
+.adm-actions button:disabled,.adm-form button:disabled,.adm-pager button:disabled,.adm-row-edit button:disabled,.adm-row-edit input:disabled,.adm-row-edit select:disabled{opacity:.45;cursor:not-allowed}
+.adm-actions button.danger{color:var(--danger);border-color:#e3c3bd}
+.adm-chip{display:inline-block;padding:1px 6px;border-radius:4px;font:11px/1.7 sans-serif;background:rgba(120,120,120,.09);color:var(--muted);white-space:nowrap}
+.adm-chip.ok{background:rgba(42,157,95,.13);color:var(--success)}
+.adm-chip.warn{background:rgba(224,154,20,.15);color:var(--warning)}
+.adm-form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.adm-form input,.adm-reason input,.adm-filters input,.adm-filters select,.adm-row-edit input,.adm-row-edit select{padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:13px sans-serif;min-width:0}
+.adm-form input{flex:1 1 200px}
+.adm-msg{margin:12px 0 0;font:13px/1.7 sans-serif;color:var(--muted)}
+.adm-msg.ok{color:var(--success)}.adm-msg.err{color:var(--danger)}.adm-msg.warn{color:var(--warning)}
+.adm-msg[hidden]{display:none}
+.adm-tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:0 0 18px;max-width:1000px}
+.adm-tab{padding:9px 16px;border:0;background:none;color:var(--muted);font:14px sans-serif;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.adm-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.adm-tab-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.06);font:11px/1.7 sans-serif;color:var(--muted)}
+.adm-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 14px}
+.adm-filters label{display:flex;flex-direction:column;gap:5px;font:12px sans-serif;color:var(--muted)}
+.adm-filters input{min-width:170px}
+.adm-stat{margin:0 0 12px;font:13px/1.7 sans-serif;color:var(--muted)}
+.adm-stat b{color:var(--ink)}
+.adm-stat.ok{color:var(--success)}.adm-stat.err{color:var(--danger)}
+.adm-table-wrap{max-height:min(58vh,620px);overflow:auto;border:1px solid var(--line);border-radius:4px}
+.adm-table{width:100%;border-collapse:collapse;font:12.5px/1.7 sans-serif}
+.adm-table th{position:sticky;top:0;background:#f3ece1;color:var(--muted);text-align:left;font-weight:600;padding:9px 11px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+.adm-table td{padding:8px 11px;border-bottom:1px solid var(--line);color:var(--ink);vertical-align:top}
+.adm-table tr:last-child td{border-bottom:0}
+.adm-nowrap{white-space:nowrap}
+.adm-dim{color:var(--muted);font-size:12px;margin-left:6px}
+.adm-code{display:block;margin:2px 0 0;font-size:11px;color:var(--muted);background:none;padding:0}
+.adm-detail{max-width:340px;word-break:break-word;color:#5f574d}
+.adm-empty{text-align:center;color:var(--muted);padding:26px 0}
+.adm-res{display:inline-block;padding:1px 6px;border-radius:4px;font:11px/1.7 sans-serif}
+.adm-res.ok{background:rgba(42,157,95,.13);color:var(--success)}
+.adm-res.fail{background:rgba(192,57,43,.12);color:var(--danger)}
+.adm-res.deny{background:rgba(224,154,20,.15);color:var(--warning)}
+.adm-pager{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.adm-pager button.active{background:var(--accent);border-color:var(--accent);color:var(--on-strong)}
+.adm-group{margin-top:16px;border-top:1px solid var(--line);padding-top:13px}
+.adm-reason{margin:4px 0 12px;padding:10px 12px;background:rgba(199,93,54,.04);border:1px solid var(--line);border-radius:4px}
+.adm-reason label{display:flex;flex-direction:column;gap:6px;font:12.5px sans-serif;color:var(--muted)}
+.adm-reason input{width:100%}
+.adm-row{display:grid;grid-template-columns:1fr auto;gap:6px 18px;padding:13px 0;border-bottom:1px solid var(--line)}
+.adm-row:last-child{border-bottom:0}
+.adm-row-name{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font:14.5px sans-serif}
+.adm-row-name b{font-weight:600}
+.adm-row-desc{margin-top:5px;color:var(--muted);font:12.5px/1.7 sans-serif;max-width:640px}
+.adm-row-edit{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.adm-row-edit input{width:96px}.adm-row-edit select{min-width:104px}
+.adm-row-edit button{padding:5px 10px;border:1px solid var(--line);border-radius:4px;background:var(--card);font:12.5px sans-serif;color:var(--ink);cursor:pointer}
+.adm-row-edit button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.adm-unit{color:var(--muted);font:12px sans-serif}
+.adm-row-meta{grid-column:1/-1;color:var(--muted);font:12px/1.7 sans-serif}
+.adm-row-meta b{color:var(--ink);font-weight:600}
+.adm-old{color:var(--danger)}.adm-new{color:var(--success);font-weight:600}
+.adm-runtime{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:10px 0 16px}
+.adm-runtime>div{display:flex;flex-direction:column;gap:3px;padding:8px 10px;background:rgba(0,0,0,.03);border-radius:4px}
+.adm-runtime b{font:14px sans-serif}
+@media(max-width:720px){.adm-row{grid-template-columns:1fr}.adm-row-edit{justify-content:flex-start}.adm-detail{max-width:180px}.adm-filters label{flex:1 1 100%}}
+
+
+/* ===== 2026-09-13 去 AI 味 / 去模板味 收尾声明 =====
+ * 界面字体改为无衬线（工具感），阅读正文仍用衬线——读小说时宋体更舒服。
+ * 其余改动已就地写进上面各条规则里（圆角收紧、去掉投影与上浮、提示条不再是大色块）。 */
+#reading-content{font-family:var(--reader-family,"Noto Serif SC","Songti SC",Georgia,serif)}
+/* 空态在网格里要占满一行（否则被 minmax(205px) 挤成窄条、文字折成三行） */
+.book-grid>.empty{grid-column:1/-1}
+/* 状态行没有内容时不占位（搜索框占位符、「加载分类」按钮已说明操作，不再补一行说明） */
+#search-status:empty,#browse-status:empty{display:none}
+/* 禁用态统一降透明度 + 禁点光标（净化词「清空全部」在 0 条时、分页首末页按钮都用它） */
+button:disabled{opacity:.45;cursor:not-allowed}
+/* ---- 账号与同步（sync.js 渲染进 #account-card） ---- */
+.account-tabs{display:flex;gap:6px}
+.account-tabs button.small{background:none;border:1px solid var(--line);color:var(--muted);padding:5px 11px;font-size:13px;border-radius:4px;cursor:pointer}
+.account-tabs button.small.on{border-color:var(--accent);color:var(--accent)}
+.account-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.account-form input{flex:1 1 170px;width:auto}
+.account-form .primary{flex:0 0 auto;padding:10px 18px}
+.account-who b{color:var(--accent);font-weight:600;margin-left:4px}
+.account-scopes{display:flex;flex-direction:column;gap:11px}
+/* 两行一列：复选框跨两行，右侧上为名称、下为说明。必须显式覆盖 .settings-card label 的
+   grid-template-columns:1fr auto，否则复选框会被推到第二列居中。 */
+.settings-card label.account-scope{display:grid;grid-template-columns:auto 1fr;gap:2px 9px;align-items:start;justify-items:start;margin:0;font:13px/1.5 sans-serif;border-top:1px solid var(--line);padding-top:11px}
+.settings-card label.account-scope input[type="checkbox"]{grid-column:1;grid-row:1 / span 2;width:auto;margin:2px 0 0;padding:0}
+.account-scope-name{grid-column:2;font-size:14px}
+.account-scope-desc{grid-column:2;color:var(--muted)}
+/* ---- 首页账号入口与弹窗 ----
+   account-entry 是顶栏最右侧的登录入口；账户面板因此有**两处**渲染位置
+   （这里打开的弹窗 + 设置页的 #account-card），两者共用 sync.js 的同一套渲染函数。 */
+.topbar nav{margin-left:auto}
+.account-entry{margin-left:18px;padding:5px 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font:13px sans-serif;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-entry:hover{border-color:var(--accent);color:var(--accent)}
+.account-entry.signed{border-color:var(--accent);color:var(--accent)}
+.account-dialog{width:min(470px,92vw);padding:22px 22px 20px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);position:relative}
+.account-dialog::backdrop{background:rgba(40,36,30,.32)}
+.account-dialog-close{position:absolute;top:9px;right:11px;padding:4px 6px;font-size:15px;line-height:1;color:var(--muted)}
+.account-dialog-close:hover{color:var(--accent)}
+/* ---- 后台权限门 ----
+   未通过服务端校验时后台页只渲染这一张卡片：任何后台内容（运行时、参数、日志）都不进 DOM，
+   因此「看得到但改不了」与「能点进去看到数据」之间的差别对访客是可见的。 */
+.adm-denied{max-width:560px}
+.adm-denied .adm-actions{margin-top:16px}
+.adm-denied .adm-msg{margin:14px 0 0}
+
+/* ---- 账号表单：密码框旁的「显示」开关、改密码区（sync.js 渲染） ----
+   .account-field 是「输入框 + 开关」的一行。这几条必须排在上面 .account-form input 之后：
+   两者特异性相同（都是 .类 元素），靠先后顺序决胜，写在前面会被 flex:1 1 170px 顶掉。 */
+.account-field{flex:1 1 170px;display:flex;gap:6px;align-items:stretch;min-width:0}
+.account-field>input{flex:1 1 auto;min-width:0}
+/* 开关只换边框色，不做背景填充 —— 与全站的悬停约定一致 */
+.account-peek{flex:0 0 auto;display:flex;align-items:center;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font:12px sans-serif;cursor:pointer}
+.account-peek:hover,.account-peek[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.account-pw{margin-top:2px;border-top:1px solid var(--line);padding-top:12px}
+.account-pw-toggle{background:none;border:1px solid var(--line);color:var(--muted);padding:5px 11px;font-size:13px;border-radius:4px;cursor:pointer}
+.account-pw-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.account-pwform{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.account-pwform .primary{flex:0 0 auto;padding:10px 18px}
+/* 窄屏（首页弹窗在手机上就是这个宽度）：带开关的字段整行占满，别和用户名挤在一行 */
+@media(max-width:560px){.account-field{flex:1 1 100%}}
+
+/* ===== 2026-09-15：书籍封面（真图 + 生成式）/ 章节进度 / 目录搜索 / 阅读设置面板 =====
+
+   一条贯穿本段的设计约定：**永远有东西可看**。
+   封面图可能 403、可能超时；章节进度可能暂时量不出来；目录搜索可能一条不命中。
+   这三种情况下界面都要给出「一个诚实的状态」，而不是空框、0%、或者一片空白。 */
+
+/* ── 封面 ──
+   .cover 原有版式（横向色带 + 底部书名）原样保留：书架与最近阅读用的就是它，本轮不动。
+   .cover--poster 是给「书目列表（浏览 / 搜索）」用的竖版封面，宽高比 0.72 ——
+   与原生侧 BrowseScreen 的 COVER_RATIO 是同一个数，两端的卡片形状不会不一样。
+
+   ⚠️ 生成式封面的字号用容器查询单位 cqw（1cqw = 容器宽度的 1%），比例取
+      短名 0.20 / 书名 0.105 / 作者 0.082 —— 与 Kotlin 侧 GeneratedFace 的同一组数。
+      写死 px 的话，同一份样式在 140px 的小卡片与 300px 的大卡片上必有一边溢出。 */
+.cover{position:relative;overflow:hidden;z-index:0}
+/* z-index:0 —— 让 .cover 成为层叠上下文，内部封面图的 z-index 就压不到书架卡片的删除按钮
+   （.book-del 是 .cover 的子节点，同在 .book 的层叠上下文里参与比较）。 */
+.cover--poster{height:auto;aspect-ratio:0.72;padding:11% 7.5% 9% 13%;display:flex;flex-direction:column;align-items:center;container-type:inline-size;box-sizing:border-box}
+/* 书脊：一条比底色亮一点的竖条。它是「这是一本书」最省成本的视觉信号 */
+.cover--poster::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5.5%;background:currentColor;opacity:.22;z-index:1}
+.cover-mono{margin-bottom:auto;font:600 20cqw/1 Georgia,serif;letter-spacing:.02em}
+.cover-title{font-size:10.5cqw;line-height:1.42;font-weight:500;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.cover-author{margin-top:4%;font-size:8.2cqw;opacity:.72;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 真图叠在生成式封面**之上**：图没到 / 挂了的时候，用户看到的是这本书该有的颜色与书名，
+   而不是灰框或裂图标记。onerror 里只 remove() 自己，于是失败态天然就是底下那一层。 */
+.cover-img{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:cover;display:block}
+/* 列表视图的小封面：42px 宽时书名按比例只有 4px（一团墨点），所以只留短名。
+   尺寸与原生侧 BookRow 的 42dp 一致。 */
+.cover--thumb{flex:0 0 42px;width:42px;height:58px;aspect-ratio:auto;padding:0;display:flex;align-items:center;justify-content:center}
+.cover--thumb::before{width:9%}
+.cover--thumb .cover-title,.cover--thumb .cover-author{display:none}
+/* ── 生成式封面重排（2026-10-22）──
+ * 原来：大号 monogram（20cqw≈41px，靠 margin-bottom:auto 顶到上方）+ 书名（10.5cqw）+ 作者，
+ * 而**卡片下方又写一遍书名** ⇒ 同一个书名在视线里出现三次，封面像"色板"不像"书"。
+ * 现在：monogram 退成**背景水印**（58cqw 但 13% 透明度），书名升为主角（12.5cqw 居中），
+ * 作者收成书名下方的小字，顶部加一条细压边线 —— 视觉重心从"一块色+大字"变成"一个封面"。
+ * ⚠️ 用 `:not(.cover--thumb)` 排除缩略图：缩略图有自己的 `34cqw` 规则（下方那组），
+ *    不加限定会被这里的绝对定位覆盖掉，小图会变成一片糊。 */
+.cover--poster:not(.cover--thumb) .cover-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;font:600 58cqw/1 Georgia,serif;opacity:.13;letter-spacing:0;pointer-events:none}
+.cover--poster:not(.cover--thumb) .cover-title{position:relative;font-size:12.5cqw;font-weight:500;line-height:1.32;z-index:1}
+.cover--poster:not(.cover--thumb) .cover-author{position:relative;font-size:8cqw;margin-top:3%;z-index:1;text-align:center}
+/* 书名上方的分隔线用 border-top 实现：之前试过 ::before + 绝对定位画横线，
+   实测只渲染出左上角一小截（包含块/百分比的取基准和 padding 交互后算不对），
+   所以换成内联在书名块上的边框 —— 位置跟着书名走，不会错。 */
+.cover--poster:not(.cover--thumb) .cover-title{border-top:1px solid currentColor;padding-top:5%;opacity:.98}
+.cover--thumb .cover-mono{margin:0;font-size:34cqw}
+/* 有了封面之后，卡片下方只留书名与作者。书名固定两行高度：
+   一行与两行的卡片在网格里底部对齐，不然每行卡片参差不齐。 */
+.explore-grid .book-info{padding:10px 2px 0;text-align:center}
+.explore-grid .book-info h3{margin:0 0 4px;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+.explore-grid .book-info p{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── 章节进度（阅读页页脚）──
+   2px 细条 + 一行读数。细条绝对定位压在页脚上沿，与页脚原有的 border-top 同色叠在一起，所以看起来仍是「一条分隔线」，只是已读部分染成了强调色（读数文字在 #chapter-progress，见 reader.js 的 updateChapterProgressLabel）。
+   ⚠️ .reader-progress-bar[hidden]{display:none} 不能省：下面给了 display:block，
+      作者样式会盖掉 UA 的 [hidden]{display:none}，hidden 属性就彻底失效了（本项目踩过这个坑）。 */
+/* ⚠️ 这里绝不能写 `.reader-footer{position:relative}` —— 页脚原本是 `position:sticky;bottom:0`
+   （常驻视口底部），改成 relative 会让它退回文档流末尾、整个滚出视口，且不报任何错。
+   想写它只是为了给进度条一个定位上下文，但 sticky 本身就是 positioned 元素，
+   已经是绝对定位子元素的包含块，根本不需要 relative。
+   （实测代价：qa-seamless.js「阅读页脚常驻视口内」FAIL — footer 落在 y=6134、视口高 900。）
+   进度条同样不能留在 flex 流里：页脚是 `display:flex;justify-content:space-between`，
+   它会作为第一个子元素跟「上一章」挤在一行。绝对定位把它整个拿出布局计算，
+   页脚高度与按钮排布因此回到改动前。 */
+.reader-progress-bar{position:absolute;left:0;right:0;top:0;display:block;height:2px;background:var(--line);border-radius:4px;overflow:hidden}
+.reader-progress-bar[hidden]{display:none}
+#chapter-progress-fill{display:block;height:2px;width:0;background:var(--accent);transition:width var(--t-fast) linear}
+@media(prefers-reduced-motion:reduce){#chapter-progress-fill{transition:none}}
+
+/* ── 详情页目录搜索 ── */
+.chapter-find{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+#chapter-search{flex:1;min-width:0;padding:8px 12px}
+.chapter-find-count{flex:0 0 auto;color:var(--muted);font:12px sans-serif}
+.chapter-find button[hidden]{display:none}
+
+/* ── 阅读设置面板（顶栏「Aa 设置」）──
+   面板只占一条、**不遮住正文**：调字号、换主题是「边看边调」的动作，压黑背景会让它变成盲调。
+   也不做成抽屉：抽屉的语义是「跳到别处去」，设置是「就地微调」。 */
+.reader-settings{position:sticky;top:108px;z-index:3;background:var(--reader-bg,var(--paper));border-bottom:1px solid var(--line);padding:12px 0 14px;display:flex;flex-direction:column;gap:10px}
+.reader-settings[hidden]{display:none}
+.rs-head{display:flex;align-items:center;gap:10px}
+.rs-head strong{font:600 14px sans-serif}
+.rs-note{color:var(--muted);font:12px sans-serif}
+.rs-head button{margin-left:auto;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);padding:3px 9px;cursor:pointer;font:13px sans-serif}
+.rs-row{display:flex;align-items:center;gap:8px}
+.rs-label{flex:0 0 34px;color:var(--muted);font:13px sans-serif}
+.rs-themes{display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0}
+/* 主题色块：直接画成该主题的样子。让用户选一个视觉设定，比让他先记住三个词的含义可靠。
+   夜间那档的文字色是唯一需要另写的：网页版正文只换背景不换文字色，
+   但色块里若沿用深色文字，在 #20211f 上等于看不见（取值与 Kotlin 侧 NightPalette.ink 一致）。 */
+/* flex-basis 28%：3 款时 grow 撑满一行、6 款时每行三个 —— 全挤一行会让「纯黑 OLED」这类名字被
+ * ellipsis 截成「纯黑…」，选项就认不出了 */
+.rs-theme{flex:1 1 28%;min-width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border:2px solid var(--line);border-radius:4px;cursor:pointer;color:var(--ink)}
+.rs-theme[data-rs-theme="paper"]{background:var(--paper)}
+.rs-theme[data-rs-theme="mint"]{background:#eff5ee;color:#26302a}
+.rs-theme[data-rs-theme="night"]{background:#20211f;color:#d9d4c8}
+.rs-theme[data-rs-theme="oled"]{background:#000000;color:#cfcac0}
+.rs-theme[data-rs-theme="sepia"]{background:#f2e6cf;color:#3b3227}
+.rs-theme[data-rs-theme="green"]{background:#e3eddc;color:#2c3527}
+.rs-theme[aria-pressed="true"]{border-color:var(--accent)}
+.rs-theme-aa{font:600 15px/1 Georgia,serif}
+.rs-theme-name{font:11px sans-serif;opacity:.8;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-step{flex:0 0 auto;width:34px;height:30px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);cursor:pointer;font:15px/1 sans-serif}
+/* 阅读面板里的字体下拉（需求1）：撑满剩余宽度，与 rs-step 同高，跟随主题变量 */
+.rs-select{flex:1;min-width:0;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:13px sans-serif;cursor:pointer}
+.rs-step:hover{border-color:var(--accent);color:var(--accent)}
+.rs-out{flex:0 0 58px;text-align:center;color:var(--ink);font:14px sans-serif}
+/* 顶栏「下载 App」入口（2026-09-17）。
+ * 样式**照抄 `.account-entry`**（同上一条的 margin/padding/边框/字号），只多一条下划线复位 ——
+ * 否则它会读起来像另一个登录按钮，而不是「去下载页」。
+ * ⚠️ 放在 `#account-entry` **左边**：既有约定是「account-entry 是顶栏最右侧的入口」，不改动它。
+ * ⚠️ 它**不带 `data-page`**：全局委托是 `closest('nav [data-page], .brand[data-page]')`，
+ *    一旦带上就会被当成换页，而 showPage() 拿到不存在的页名会让所有 .page 失活、**整屏空白**。
+ *    （本仓库已因同类误用发生过事故：分类分页按钮用 data-page="2"。） */
+.dl-entry{margin-left:18px;padding:5px 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font:13px sans-serif;text-decoration:none;white-space:nowrap;flex:none}
+.dl-entry:hover{border-color:var(--accent);color:var(--accent)}
+.dl-entry .narrow{display:none}
+@media(max-width:560px){
+  /* 窄屏顶栏本来就紧：7 个页签在 360px 下已从自然宽 340px 被压到 228px。
+   * 入口只缩自己（压掉间距、字号），**不动页签的 gap** —— 那会让既有导航视觉变样。 */
+  .dl-entry{margin-left:10px;padding:5px 8px;font-size:12px}
+  .dl-entry .wide{display:none}
+  .dl-entry .narrow{display:inline}
+}
+@media(max-width:440px){
+  /* 360px 下加了入口后顶栏溢出 14px（实测），因为页签在窄屏是**靠 flex 压缩**腾地方的，
+   * 压缩到底就没有余量了。这里把页签间距从 17px 收到 12px（省 30px，留出余量），
+   * **只在这个断点生效** —— 480px 及以上本来不溢出，不去动它们的观感。 */
+  .topbar nav{gap:12px}
+}
+
+/* ===== 2026-09-18 移动端适配（需求：「让网页版支持手机浏览器访问」）=====
+ * 判据不是「CSS 看起来改了」，而是**手机上真的能用** —— 由 tests/qa-mobile-layout.js 跨
+ * 360/375/390/414/768 五个视口 × 五个页面钉住：无横向溢出 / 页签不竖排且 ≥44px 宽 /
+ * main 内交互元素高 ≥40px / 表单字号 ≥16px / 零 PAGEERROR。
+ *
+ * ⚠️ 跨文件不变量：**顶栏高度 = 56px + 顶部安全区**。下面三处引用它，改一处要同步三处：
+ *    .topbar{height} / .reader-tools{top} / .reader-settings{top}。阅读页工具栏正是靠
+ *    这个数对齐顶栏下沿的（原来只有硬编码的 56px，改了顶栏高度就会被压住且不报错）。
+ * ⚠️ 触摸增强一律挂 @media(pointer:coarse)，**不绑视口宽度**：窄窗口 + 鼠标不该被放大，
+ *    宽屏 + 手指（平板）必须被照顾。与库里既有的 @media(hover:none) 同一思路。
+ */
+
+/* ── ④ 安全区（刘海 / 灵动岛 / 手势条）──────────────────────────────
+ * padding 用 max(原值, inset) 而**不是加法**：env() 在无刘海环境下求值为 0，
+ * 于是下面每条在桌面与安卓上都与原值逐字等价（加法会平白多出一截 padding）。
+ * 若客户端不支持 env()，整条声明被丢弃 ⇒ 退回上面那条原值，不会变成 height:auto。 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.topbar{height:calc(56px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);padding-left:max(clamp(16px,5vw,72px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,5vw,72px),env(safe-area-inset-right,0px))}
+/* --page-gap-b：页面底部留白（安全区另加）。**唯一来源** —— main 用它，页脚的假底也用它，
+   两处必须相等，否则页脚盖不住那一条（见 .reader-footer::after 的说明）。 */
+:root{--page-gap-b:30px}
+main{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));padding-bottom:calc(var(--page-gap-b) + env(safe-area-inset-bottom,0px))}
+.reader-tools{top:calc(56px + env(safe-area-inset-top,0px))}
+.reader-settings{top:calc(108px + env(safe-area-inset-top,0px))}
+.reader-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#toc-panel{padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(max-width:560px){
+  .topbar{padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+  main{padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+}
+
+/* ── ① 顶栏页签：窄屏横向滚动标签条（**DOM 不动**，只改布局）──────────
+ * 缺陷（375px 实测）：7 个页签各只有 18~19px 宽、58px 高；white-space:normal 让两个汉字
+ * 折成两行（观感是竖排），「登录」被截成「登…」。**横向溢出是 0** —— 这是「挤压 + 换行」，
+ * 不是溢出，所以 overflow:hidden 只会把字藏起来，治不了它。
+ * 修法：nav 吃下顶栏剩余空间（flex:1 1 auto + min-width:0），页签自己不再被压缩
+ * （flex:0 0 auto + nowrap + min-width:44px），溢出由 nav 自己的滚动条吸收
+ * ⇒ .topbar 的 scrollWidth 仍 == clientWidth（qa-download-page 的「顶栏不溢出」依旧成立）。
+ * ⚠️ 只加 nowrap 不给出路就是横向溢出：7×44 + 6×gap(17) = 410 > 375，滚动是必需的。
+ * 断点取 768（含 iPad 竖屏）；769 以上页签的自然宽已够用，不去动它们的观感。 */
+@media(max-width:768px){
+  .brand{flex:0 0 auto;white-space:nowrap}
+  .topbar nav{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .topbar nav::-webkit-scrollbar{display:none}
+  /* 滑动提示：375px 下标签条只装得下 3~4 个页签，**看不出后面还有 5 个** —— 没有提示时
+   * 「搜索/浏览/设置」等于不可发现（这是本方案唯一的代价，必须有东西提示它可滚）。
+   * 右端压一道浅内阴影，用 background-attachment 的 local/scroll 两层实现
+   * 「只在右边还有内容可滚时才显示」：滚到底时上面那层 local（与顶栏同色）会把它盖住。
+   * 只做右侧：左端那层在 375px 实测会留下一道静态灰边（观感像渲染瑕疵），而左向提示的价值小得多。 */
+  .topbar nav{
+    background:
+      linear-gradient(270deg,var(--card) 30%,#fffdf800) right center/26px 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%,#28241e2e,#28241e00) right center/12px 100% no-repeat scroll;
+  }
+  .topbar nav button{flex:0 0 auto;white-space:nowrap;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:6px 8px}
+  /* ⚠️ 上面那条 display 会盖掉 UA 的 [hidden]{display:none}，必须显式补回：页签 #nav-reader
+   * 由 app.js 的 updateNavReader() 按「有没有阅读会话」显隐，不补这条，窄屏就会常显一个幽灵
+   * 「阅读」页签（实测 hidden=true 却画出 48×44 的盒子），白占 60px 把可见页签从 3 个挤成 2 个。
+   * 与 .explore-pager[hidden] / .chapter-find button[hidden] / .reader-settings[hidden] 同一个坑。 */
+  .topbar nav button[hidden]{display:none}
+  .dl-entry,.account-entry{flex:0 0 auto}
+}
+/* 上面那条 440px 的 gap:12px 依然是有效规则（不删）；下面的 ⑤ 在本断点内对它做了修订。 */
+
+/* ── ⑤ 窄屏页签间距收窄（对 :379-380「不动页签的 gap」的**断点内修订**）──────────
+ * 旧注释（:379-380）说「不动页签的 gap —— 那会让既有导航视觉变样」，其出发点是**别让下载入口
+ * 去抢页签的地方**，而不是「间距不可动」；:386-389 也已带实测把 gap 17→12（只在该断点生效）。
+ * 而 360px 下 7 个页签**只有 2 个完整可见**，一级导航几乎不可用 —— 这个代价远大于「视觉变样」。
+ * 修订：≤560px 把 gap 12→4、页签横向 padding 8→6。**只收间距与横向内边距**：
+ * min-width/min-height 的 44px 触摸目标原样保留（页签 48→44 是「文本 32 + padding 12」的结果，
+ * 正好落在 44px 下限上，不会更窄）；不动 DOM、不动 .brand、不删页签、不动文案。
+ * 位置有讲究：本条必须排在 :389（gap:12px）与 :443（padding:6px 8px）**之后** —— 三条规则
+ * 特异性相同，靠出现顺序取胜，放前面会被它们盖掉。
+ * 实测（nav.clientWidth / 完整可见页签数 / 顶栏溢出）改前 → 改后：
+ *   360px  149 / 2/7 / 0  →  149 / **3/7** / 0     内容宽 408→332
+ *   375px  164 / 2/7 / 0  →  164 / **3/7** / 0     内容宽 408→332
+ *   390px  179 / 3/7 / 0  →  179 / 3/7  / 0
+ *   440px  229 / 4/7 / 0  →  229 / 4/7  / 0
+ *   560px  349 / 5/7 / 0  →  349 / **7/7** / 0     内容宽 438→349
+ * ⚠️ nav.clientWidth 五档**一律 +0px**：nav 是唯一弹性项（`flex:1 1 auto;min-width:0`），
+ *    宽度由「剩余空间」决定，**与页签内容宽无关** —— 收窄只提升「同样宽度里装得下几个」。
+ *    故守卫钉的是**容量**，不是 nav 宽度（见 tests/qa-mobile-layout.js 的 NAV_MIN 注释）。 */
+@media(max-width:560px){
+  .topbar nav{gap:4px}
+  .topbar nav button{padding:6px 6px}
+}
+
+/* ── ②③ 触摸目标 与 iOS 输入放大 ────────────────────────────────────
+ * ② iOS Safari 聚焦 font-size < 16px 的控件会**放大整页**（既定行为，不是 bug）：实测 20 个
+ *    控件是 14px。这里一律 ≥16px —— .purify-row select / .adm-form input 那些 13px 的局部
+ *    规则特异性比这里的裸元素选择器高，所以只有 !important 压得住。
+ * ③ 触摸目标 ≥44px（Apple HIG）。复选框是 13px 的方框、但由整行 label 承载点击，故排除；
+ *    弹窗与目录面板不在 main 里，单独列。书架/最近卡片上的 ✕ 用 ::before 画 26px 圆点、
+ *    按钮本体留 44px 命中区 —— 视觉与原版同像素位（原 26px 盒在 (10,10)，中心 (23,23)；
+ *    现 44px 盒在 (1,1)，::before 居中 ⇒ 中心仍是 (23,23)）。 */
+@media(pointer:coarse){
+  input,select,textarea{font-size:16px!important}
+  main button,main select,main input:not([type="checkbox"]),main textarea,#toc-panel button,#toc-panel input,dialog button,dialog select,dialog input:not([type="checkbox"]){min-height:44px}
+  .topbar button,.topbar a,.topbar nav button{min-height:44px}
+  .topbar nav button{min-width:44px;white-space:nowrap}
+  .dl-entry,.account-entry{min-width:44px}
+  /* 13px 的复选框在手机上既难点也难看清；命中区仍由整行 label 兜底 */
+  input[type="checkbox"]{min-width:20px;min-height:20px}
+  .book-del,.purify-row .purify-del{width:44px;height:44px;padding:0;background:none;border:0;font-size:16px}
+  .book-del{top:1px;left:1px}
+  .purify-row .purify-del{position:relative;z-index:0}
+  .book-del::before,.purify-row .purify-del::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;z-index:-1}
+  .book-del::before{background:rgba(0,0,0,.45)}
+  .purify-row .purify-del::before{background:#efe6d5;border:1px solid var(--line)}
+  /* 去掉 iOS 默认的整块半透明高亮，改成与全站一致的按压反馈（悬停约定是只换边框色） */
+  a,button,input,select,textarea,summary,label{-webkit-tap-highlight-color:transparent}
+  button:active,.book-row:active{opacity:.6}
+}
+/* ── 搜索：按书源筛选（2026-09-19 新增）────────────────────────────────────
+ * 入口是搜索栏右侧的「书源：…」按钮（沿用 .secondary 描边样式，只补本功能特有部分）；
+ * 面板是普通文档流里的一块（不用 fixed 浮层）—— 搜索页结果区很长，浮层要处理滚动/遮挡，
+ * 而这里收起来就 0 高度，没必要引入那套。
+ * ⚠️ 全局 `input{width:100%}` 会把复选框拉满整行，必须显式收回来。 */
+#search-src-btn{padding:8px 12px;font:13px sans-serif;white-space:nowrap}
+#search-src-btn.filtered{border-color:var(--accent);font-weight:600}
+.src-panel{margin:0 0 6px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:4px;max-height:min(46vh,380px);overflow:auto}
+.src-panel[hidden]{display:none}
+.src-panel-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 13px sans-serif;color:var(--muted);margin-bottom:10px}
+.src-panel-h button{padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--accent);font:12.5px sans-serif;cursor:pointer}
+.src-group{margin-bottom:12px}
+.src-group-h{font:12px sans-serif;letter-spacing:1px;color:var(--accent);margin:0 0 6px}
+.src-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:4px;font:13.5px sans-serif;cursor:pointer}
+.src-item:hover{background:#f3ecdd}
+.src-item input[type=checkbox]{width:auto;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
+.src-item .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ── 排序控件（2026-10-13）─────────────────────────────────
+ * 排序改的是「显示顺序」而不是数据顺序：书源/分类的本体顺序一律不动 —— 动它就等于动数据，
+ * 任何一次保存都会把显示顺序当数据全量回写磁盘。所以这里的样式只服务「怎么排」。 */
+.sort-sel{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:13px sans-serif;cursor:pointer}
+.sort-sel:hover{border-color:var(--accent);color:var(--accent)}
+/* 列头栏：像表格一样点一下按该列排、再点反向（第三下回默认顺序）。
+ * 「当前按哪列排、朝哪个方向」同时用 aria-pressed 与 ↑/↓ 文字表达 —— 颜色不是唯一线索。 */
+.sort-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;align-items:center}
+.sort-col{padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font:13px sans-serif;cursor:pointer}
+.sort-col:hover{border-color:var(--accent);color:var(--accent)}
+.sort-col.active{background:var(--accent);border-color:var(--accent);color:var(--on-strong)}
+/* 拖动排序（书源卡片 / 分类按钮共用）。
+ * 被拖的那条跟手并抬起（阴影 + 半透明），其余条目**不动**；插入位置用一条提示线表示 ——
+ * 比让所有条目位移更好算也更稳（条目高度不齐时位移量会算错），而提示线只有一条，落点一目了然。 */
+.source{cursor:grab}
+/* 书源批量处理（2026-10-29）：卡片勾选框 + 批量操作条。
+ * ⚠️ 勾选框用原生 input：enableDragSort 的起点判据是 closest('button,a,input,select,label')
+ *    且要求「交互元素是条目后代」⇒ 放在卡片里天然不触发拖动，不需要额外豁免。 */
+.source .pick{flex:none;width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--accent)}
+.source.picked{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.bulk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 0;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:4px;font:13px sans-serif}
+.bulk-bar[hidden]{display:none}
+.bulk-bar .bulk-count{color:var(--muted)}
+.bulk-bar .bulk-count b{color:var(--accent)}
+.bulk-bar .small{padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--on-strong);cursor:pointer}
+.bulk-bar .small:hover{border-color:var(--accent)}
+.bulk-bar .small.danger{color:var(--danger);border-color:rgba(192,57,43,.35)}
+.bulk-bar .small.danger:hover{background:rgba(192,57,43,.08)}
+.bulk-bar .grow{flex:1}
+.source.dragging{opacity:.9;box-shadow:0 10px 24px rgba(0,0,0,.22);cursor:grabbing;position:relative;z-index:5}
+.source-list.dragsorting .source:not(.dragging){opacity:.6}
+.drop-hint{height:2px;margin:2px 0;background:var(--accent);border-radius:4px}
+/* 分类条平时是一串 inline 按钮；拖动期间切成可换行 flex，否则行内布局下提示线没有整行的落点 */
+.category-list [data-category]{cursor:grab}
+.category-list.dragsorting{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.category-list.dragsorting [data-category]{cursor:grabbing}
+.src-panel-f{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.src-panel-f .hint{margin:0}
+.src-panel-f button{padding:7px 14px;font:13px sans-serif}
+
+/* ===== 视频舞台（影视源专用；2026-10-10 新增，逻辑见 public/js/video.js）=====
+ * 与 #reading-content 互斥：进入视频模式时正文容器被置 hidden。
+ * ⚠️ 内层播放器是跨域 iframe、自带控件，外层脚本拿不到它 —— 这里只负责容器与信息条。
+ * 站点日后若加 X-Frame-Options 导致嵌入失败，走「在源站点打开」，别把拒绝嵌入说成视频坏了。 */
+.video-stage{margin:0 0 14px}
+.video-stage .vs-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.video-stage .vs-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.video-stage .vs-warn{display:inline-block;margin-right:10px;padding:1px 8px;border-radius:12px;background:rgba(255,180,60,.16);color:#ffca7a;font-size:12px;white-space:nowrap}
+.video-stage .vs-error .vs-warn{color:#ffca7a}
+.video-stage .vs-frame video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.video-stage .vs-error{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;line-height:1.9;color:#ffb4b4;font-size:14px}
+.video-stage .vs-tip{opacity:.72;font-size:12px;color:var(--muted)}
+.video-stage .vs-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted)}
+.video-stage .vs-title{font-weight:500;color:var(--ink)}
+.video-stage .vs-count{font-variant-numeric:tabular-nums}
+.video-stage .vs-host{opacity:.85}
+.video-stage .vs-open{margin-left:auto;padding:6px 12px;font:13px sans-serif;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.video-stage .vs-open:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   模块外壳：小说 / 音乐 / 听书 三个大模块（2026-10-17）
+   ──────────────────────────────────────────────────────────────────────────
+   两层各管一段，互不越界：
+     .module / .module.active  → 哪个模块（容器级）
+     .page   / .page.active    → 模块内哪一页（原有规则，一字未改）
+   因此小说那 9 个页的显隐语义与改造前完全一致，不存在「两套切换逻辑打架」。
+
+   ⚠️ 配色一律用主题变量（--ink/--muted/--paper/--accent/--line/--card），
+      不写死色值 —— 6 款主题（paper/mint/night/oled/sepia/green）由 body[data-theme]
+      一处驱动，写死就等于把新模块钉死在浅色主题上（历史上主题只改阅读页就是这个原因）。
+   ⚠️ [hidden] 必须逐个显式补回：下面多条规则给了 display:flex，特异性高于 UA 的
+      [hidden]{display:none}，不补就会出现「隐藏了却还占位」（与 .topbar nav button[hidden]
+      同一个坑，窄屏实测过幽灵「阅读」页签）。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.module{display:none}
+.module.active{display:block}
+
+/* 音乐/听书模块的页签在**模块内**，顶栏那排小说页签是 hidden 的。
+ * 这时 `.topbar` 的 space-between 会把仅剩的三个子元素（品牌 / 下载 / 登录）均分，
+ * 中间空出一大块（截图里「下载 App」飘在正中）。
+ * 用 :has() 判「当前没有可见的 nav」，把「下载 App」顶到右侧。
+ * 不支持 :has() 的浏览器只是布局没对齐，不会坏。 */
+.topbar:not(:has(nav:not([hidden]))) .dl-entry{margin-left:auto}
+
+/* ── 门户首页 ──
+   三个模块入口。顶栏刻意**不放模块按钮**（窄屏实测会挤掉小说页签），
+   模块切换就是这里的卡片；回首页 = 点顶栏品牌名。 */
+.portal-hero{margin:8px 0 26px}
+.portal-hero h1{font:600 30px/1.25 'KaiTi','STKaiti',Kaiti,Georgia,serif;letter-spacing:.5px;margin:0 0 8px}
+.portal-hero p{margin:0;color:var(--muted);font:14px/1.6 sans-serif}
+.portal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.portal-card{display:flex;gap:16px;align-items:flex-start;text-align:left;padding:20px 18px;background:var(--card);border:1px solid var(--line);border-radius:8px;transition:border-color var(--t-base),transform var(--t-base);cursor:pointer}
+.portal-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.portal-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.portal-icon{flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:var(--accent);color:var(--on-strong);display:flex;align-items:center;justify-content:center;font:600 19px/1 'KaiTi',Kaiti,serif}
+.portal-body{min-width:0;display:block}
+.portal-body strong{display:block;font:600 18px sans-serif;margin-bottom:6px}
+.portal-body>span{display:block;color:var(--muted);font:13px/1.6 sans-serif}
+.portal-body em{display:block;margin-top:10px;font:12.5px sans-serif;font-style:normal;color:var(--accent)}
+.portal-recent{margin-top:34px}
+.portal-recent h2{font:600 16px sans-serif;margin:0 0 14px}
+.portal-recent-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.portal-recent-item{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 14px;text-align:left}
+.portal-recent-item:hover{border-color:var(--accent)}
+.portal-recent-item strong{display:block;font:14px sans-serif;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.portal-recent-item span{display:block;margin-top:4px;color:var(--muted);font:12px sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.portal-recent[hidden]{display:none}
+.module-nav[hidden]{display:none}
+
+/* 模块内页签（音乐 / 听书）：顶栏那排只放小说的页签，避免 12 个页签挤成一团 */
+.module-nav-inline{display:flex;gap:16px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.module-nav-inline[hidden]{display:none}
+.module-nav-inline button{color:var(--muted);padding:8px 1px;font:14px sans-serif}
+.module-nav-inline button.active{color:var(--accent);border-bottom:2px solid var(--accent)}
+
+/* ── 音乐：搜索栏 / 类型页签 / 平台选择 ── */
+.music-search-bar{display:flex;gap:10px;margin:4px 0 12px}
+.music-search-bar input{flex:1}
+.music-tabs{display:flex;gap:8px;margin:10px 0 14px;flex-wrap:wrap}
+.music-tabs button{padding:6px 14px;border:1px solid var(--line);border-radius:4px;background:var(--card);font:13px sans-serif;color:var(--muted)}
+.music-tabs button.active{border-color:var(--accent);color:var(--accent)}
+.music-providers{display:flex;gap:8px;flex-wrap:wrap}
+.music-providers button{padding:5px 11px;border:1px solid var(--line);border-radius:4px;background:var(--card);font:12.5px sans-serif;color:var(--muted)}
+.music-providers button.active{border-color:var(--accent);color:var(--accent)}
+.music-providers button:disabled{opacity:.5;cursor:not-allowed}
+/* 三家聚合之后，这里不再是「切换平台」的按钮，只是「以下平台会被一起搜」的说明。
+ * 做成不可点的徽标：可点但不切换，比不显示更误导。 */
+.m-plat-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:12px;font:11.5px/1 sans-serif;color:var(--muted);background:var(--paper)}
+.m-plat-chip.on{color:var(--accent);border-color:var(--accent)}
+.m-plat-chip.on::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+/* 平台分区：每家一区，中间用发丝线隔开；某家失败时只有这一区显示原因。 */
+.m-group{margin:0 0 18px}
+.m-group + .m-group{border-top:1px solid var(--line);padding-top:14px}
+.m-group-head{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;font:600 13.5px/1.2 sans-serif;color:var(--ink)}
+.m-group-head em{font-style:normal;font-weight:400;color:var(--muted);font-size:11.5px;letter-spacing:.02em}
+.m-group-empty{margin:2px 0 6px}
+/* 分区内的分页条：每家一套页码（三家 total 各算各的）。
+   数字按钮 + 「第 a–b 条 · 共 N 条 · x/y 页」；只有 1 页时整条不渲染。 */
+.m-pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 2px}
+.m-pager-btn{min-width:34px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);font:13px/1 sans-serif;cursor:pointer}
+.m-pager-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.m-pager-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.m-pager-btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-strong);font-weight:600}
+.m-pager-btn:disabled{opacity:.42;cursor:not-allowed}
+.m-pager-btn.nav{padding:0 8px;font-size:15px}
+.m-pager-gap{padding:0 2px;color:var(--muted);font:13px sans-serif}
+.m-pager-info{margin-left:auto;color:var(--muted);font:11.5px/1 sans-serif;letter-spacing:.02em;white-space:nowrap}
+.music-results{display:grid;gap:8px;margin-top:6px}
+
+/* 单曲行 */
+.m-song{display:flex;align-items:center;gap:12px;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:4px}
+.m-song:hover{border-color:var(--accent)}
+.m-song-idx{flex:0 0 26px;color:var(--muted);font:12px monospace;text-align:right}
+.m-song-main{flex:1;min-width:0}
+.m-song-main strong{display:block;font:14.5px sans-serif;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-song-main span{display:block;color:var(--muted);font:12.5px sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.m-song-tag{flex:0 0 auto;font:11px sans-serif;padding:2px 6px;border-radius:4px;background:var(--accent);color:var(--on-strong)}
+.m-song-tag.trial{background:var(--warning)}
+.m-song-tag.off{background:var(--muted)}
+.m-song-play{flex:0 0 auto;padding:6px 12px;border:1px solid var(--line);border-radius:4px;font:12.5px sans-serif;color:var(--accent)}
+.m-song-play:disabled{color:var(--muted);cursor:not-allowed}
+
+/* ── 详情页（专辑 / 歌曲）与社区评论 ── */
+.m-detail-head{display:flex;gap:20px;align-items:flex-start;margin:14px 0 18px}
+.m-detail-cover{flex:0 0 132px;width:132px;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font:12px sans-serif}
+.m-detail-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.m-detail-meta{flex:1;min-width:0}
+.m-detail-meta h2{margin:0 0 8px;font:600 20px/1.3 sans-serif;word-break:break-word}
+.m-detail-meta p{margin:0 0 10px;color:var(--muted);font:13px/1.6 sans-serif;word-break:break-word}
+.m-detail-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.m-detail-desc{margin-top:6px}
+.m-detail-desc summary{cursor:pointer;color:var(--accent);font:13px sans-serif;list-style:none}
+.m-detail-desc summary::-webkit-details-marker{display:none}
+.m-detail-desc summary::before{content:'▸ ';}
+.m-detail-desc[open] summary::before{content:'▾ ';}
+.m-detail-desc p{margin:8px 0 0;color:var(--muted);font:13px/1.75 sans-serif;white-space:pre-wrap;max-width:70ch}
+
+.m-comment-list{display:grid;gap:2px;margin-top:6px}
+.m-comment{display:flex;gap:12px;padding:14px 2px;border-bottom:1px solid var(--line)}
+.m-comment-avatar{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:var(--line);object-fit:cover;display:block}
+.m-comment-main{flex:1;min-width:0}
+.m-comment-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.m-comment-head strong{font:13.5px sans-serif;font-weight:600;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-comment-when{margin-left:auto;flex:0 0 auto;color:var(--muted);font:11.5px sans-serif}
+.m-comment-text{margin:0;font:14px/1.7 sans-serif;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.m-comment-reply{margin-top:8px;padding:8px 10px;border-left:2px solid var(--line);background:var(--card);border-radius:0 4px 4px 0;color:var(--muted);font:12.5px/1.6 sans-serif;word-break:break-word}
+.m-comment-reply strong{color:var(--accent);font-weight:600}
+.m-comment-foot{display:flex;gap:12px;margin-top:8px;color:var(--muted);font:11.5px sans-serif}
+.m-comment-like{margin-left:auto}
+#m-comment-more{margin:14px 0 6px}
+#m-comment-more[hidden]{display:none}
+
+/* 歌单 / 歌手卡 */
+.m-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.m-card{background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;text-align:left}
+.m-card:hover{border-color:var(--accent)}
+.m-card-cover{aspect-ratio:1/1;background:var(--paper);display:flex;align-items:center;justify-content:center;color:var(--muted);font:12px sans-serif;overflow:hidden}
+.m-card-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.m-card-body{padding:9px 10px}
+.m-card-body strong{display:block;font:13.5px sans-serif;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-card-body span{display:block;color:var(--muted);font:12px sans-serif;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 平台账号卡 */
+.music-accounts{display:grid;gap:12px;max-width:640px}
+.m-acct{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 18px}
+.m-acct-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.m-acct-head strong{font:15px sans-serif}
+.m-acct-head span{color:var(--muted);font:12.5px sans-serif}
+.m-acct-state{margin-left:auto;font:12.5px sans-serif;color:var(--muted)}
+.m-acct-state.on{color:var(--accent)}
+.m-acct-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.m-qr{display:flex;gap:18px;align-items:flex-start;margin-top:12px;flex-wrap:wrap}
+.m-qr-box{width:168px;height:168px;border:1px solid var(--line);border-radius:4px;background:var(--paper);display:flex;align-items:center;justify-content:center;color:var(--muted);font:12px sans-serif;overflow:hidden}
+.m-qr-box img{width:100%;height:100%;display:block;object-fit:contain}
+/* 平台直接下发的二维码图片（QQ 音乐）：它自带白底与边距，容器背景是主题色时
+ * 会在四周露出一圈缝，像贴了张发黄的纸。这里用白底内衬把缝吃掉。 */
+.m-qr-box .m-qr-img{background:var(--on-strong);padding:4px;box-sizing:border-box;border-radius:4px}
+.m-qr-side{flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.m-qr-tip{color:var(--muted);font:13px/1.7 sans-serif}
+/* 刷新按钮：与提示分列，提示被整段替换时按钮不会被一起抹掉（见 music-ui.js 的 refreshBtn） */
+.m-qr-actions{display:flex;gap:8px}
+/* 手动填 Cookie：等宽字体方便看出复制有没有断行/漏字段 */
+/* 账号操作结果提示（浏览器登录时要告诉用户去窗口里点什么） */
+.m-acct-note{margin-top:8px;color:var(--muted);font:12px/1.6 sans-serif}
+.m-acct-note.bad{color:var(--danger)}
+.m-cookie{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:560px}
+.m-cookie-input{width:100%;box-sizing:border-box;font:12px/1.6 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--text);resize:vertical}
+.m-cookie-actions{display:flex;gap:8px}
+.m-cookie-tip{color:var(--muted);font:12px/1.6 sans-serif}
+.m-cookie-tip code{font-family:ui-monospace,Consolas,monospace;color:var(--text)}
+
+/* 播放条：只在音乐模块内（position:sticky），不遮挡小说阅读页底部 */
+.music-playbar{position:sticky;bottom:0;margin-top:24px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:4px}
+.music-playbar[hidden]{display:none}
+.music-play-note{flex:1 1 100%;margin:6px 0 0;color:var(--muted);font:12.5px/1.55 sans-serif}
+.music-play-note[hidden]{display:none}
+.music-play-note.bad{color:var(--danger)}
+
+/* ── 歌词面板 ──
+   铺满整屏（fixed），播放条被提到它之上、并在面板打开时改成 fixed 贴底。
+   为什么播放条要改 fixed：sticky 元素在「内容不够高」时会停在文档流末尾，
+   那时它可能根本不在视口里 —— 面板一铺满，用户就完全看不到播放/暂停了。
+   只在 body.lyric-open 期间生效，关掉即恢复 sticky。 */
+/* ── 播放器页（Now Playing）：大封面 + 歌曲信息 + 滚动歌词 + 自己的播放控制 ──
+   ⚠️ 打开时底部那条播放条要**整条隐藏**（rules 在下面 body.lyric-open 那条）。
+   两套控制（播放条 + 播放器页）同时出现，用户不知道该按哪个，而且底部会盖住进度条。 */
+.music-lyric{position:fixed;inset:0;z-index:60;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;overflow:hidden;padding:calc(8px + env(safe-area-inset-top,0px)) 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.music-lyric[hidden]{display:none}
+
+/* ── 背景三层 ──────────────────────────────────────────────────────────
+   ① 模糊封面：色彩来源。blur 56px + saturate 1.45，scale 1.18 盖住模糊后的透明边。
+   ② 颗粒：3.5% overlay，肉眼几乎看不见，但少了它就是一层塑料渐变。
+   ③ 暗角 + 顶部高光（::after）：把视线压回中间，同时给四角按钮一个稳定的底色。 */
+.m-np-bg{position:absolute;inset:-60px;background-position:center;background-size:cover;background-repeat:no-repeat;filter:blur(56px) saturate(1.45);opacity:.62;transform:scale(1.18);pointer-events:none}
+.m-np-grain{position:absolute;inset:0;pointer-events:none;opacity:.035;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+.music-lyric::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(125% 82% at 50% 20%,rgba(255,255,255,.26),rgba(255,255,255,0) 58%),radial-gradient(140% 120% at 50% 50%,rgba(0,0,0,0) 54%,rgba(0,0,0,.10))}
+/* 内容层浮在背景之上（背景是 absolute，不参与布局，但会盖住静态兄弟节点） */
+.m-lyric-head,.m-np-stage,.m-lyric-body,.m-np-controls{position:relative;z-index:1}
+
+/* 顶栏：左「收起」、中「正在播放」、右「歌词/封面」。
+   三个都是无边框幽灵按钮 —— 带边框的白底方块在这个柔和的背景上像表单控件。 */
+.m-lyric-head{display:flex;align-items:center;gap:8px;width:100%;max-width:1180px;margin:0 auto;box-sizing:border-box;padding:0 max(16px,env(safe-area-inset-left,0px))}
+.m-np-eyebrow{flex:1 1 auto;min-width:0;text-align:center;color:var(--muted);opacity:.85;font:11.5px/1 sans-serif;letter-spacing:.24em;text-indent:.24em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-np-icon{flex:0 0 auto;width:40px;height:40px;padding:0;border:0;background:transparent;border-radius:50%;color:var(--ink);opacity:.68;display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--t-base) ease,background var(--t-base) ease,transform var(--t-fast) ease}
+.m-np-icon:hover{opacity:1;background:rgba(128,128,128,.14)}
+.m-np-icon:active{transform:scale(.94)}
+.m-np-icon svg{display:block}
+/* 作者写的 display 会盖掉 UA 的 [hidden]{display:none}（本仓库踩过多次）。
+ * 音质胶囊在不支持的平台上靠 hidden 隐藏，所以这里必须显式补一条。 */
+.m-np-icon[hidden]{display:none}
+/* 「歌词 / 封面」是一枚可点的胶囊，必须看得出来是个控件：
+   只给 muted 小字（之前那样）等于把它藏起来 —— 它偏偏是这屏最常用的开关。
+   底色取中性灰半透明，深浅两套主题都成立。 */
+.m-np-pill{width:auto;min-width:58px;padding:0 13px;border-radius:12px;font:12px/1 sans-serif;letter-spacing:.08em;color:var(--ink);opacity:.62;background:rgba(128,128,128,.13);white-space:nowrap;flex:0 0 auto}
+.m-np-pill:hover{opacity:1;background:rgba(128,128,128,.22)}
+.m-np-pill[aria-pressed="true"]{color:var(--accent);opacity:1}
+/* 平台把请求音质压回去时（非会员请求无损最常见）用色差直接标出来 ——
+   不改文案，胶囊上仍然是用户选的档位，因为偏好确实保存了。 */
+.m-np-qpill.downgraded{color:var(--danger);opacity:1}
+/* 音质菜单：绝对定位在播放器页内（.music-lyric 是 fixed，天然是定位祖先），
+   所以它只在音乐模块存在，滚到任何位置也不会跑到小说页上去。 */
+.m-q-menu{position:absolute;top:calc(54px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:6;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 18px 48px -12px rgba(0,0,0,.34)}
+.m-q-menu[hidden]{display:none}
+.m-q-item{display:flex;align-items:center;gap:14px;width:100%;min-height:40px;padding:9px 12px;border:0;background:transparent;border-radius:8px;font:13px/1.2 sans-serif;color:var(--ink);text-align:left;cursor:pointer;transition:background var(--t-base) ease}
+.m-q-item:hover{background:rgba(128,128,128,.12)}
+.m-q-item.active{color:var(--accent);font-weight:600}
+.m-q-name{flex:1 1 auto;display:flex;align-items:center;gap:8px}
+.m-q-hint{flex:0 0 auto;color:var(--muted);font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.m-q-item.active .m-q-hint{color:inherit;opacity:.7}
+/* 「正在播」标记：说明平台**实际**给到哪一档，可能和选中的那一项不是同一个 */
+.m-q-live{flex:0 0 auto;font:10px/1 sans-serif;font-style:normal;padding:2px 5px;border-radius:4px;background:rgba(128,128,128,.18);color:var(--ink);opacity:.8}
+/* 「源站最高」：这一档点不到（平台对这首只给到更低的档位）。
+   菜单里提前标出来，省掉「点了、转了、还是标准」那一轮。 */
+.m-q-cap{flex:0 0 auto;font:10px/1 sans-serif;font-style:normal;padding:2px 5px;border-radius:4px;background:rgba(192,57,43,.13);color:var(--danger)}
+/* 只弱化码率那一列，**档位名保持正常颜色**：整项置灰会被当成「不可点」，
+ * 而这些档位其实仍然可以点（平台权益可能已经恢复）。 */
+.m-q-item.capped .m-q-hint{opacity:.55}
+.m-q-actual{margin:5px 8px 3px;color:var(--ink);opacity:.5;font:11px/1.5 sans-serif;border-top:1px solid var(--line);padding-top:6px}
+.m-q-actual.bad{color:var(--danger);opacity:1}
+/* 键盘焦点圈：只有键盘操作才出现，触屏点按不闪一下 */
+.m-np-icon:focus-visible,.m-np-play:focus-visible,.m-np-skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ── 唱片舞台：这一屏唯一的记忆点 ───────────────────────────────────────
+   封面尺寸同时受宽与高约束（min(268px,44vh)）：横屏手机上只按宽度算会把歌词区挤没，
+   只按高度算又会让唱片缩成邮票。
+   舞台的 max-height 是给「点封面翻到歌词」用的（整块塌陷），值取实际高度略大即可 ——
+   给 70vh 的话前 2/3 的过渡几乎看不出变化。 */
+.m-np-stage{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-width:0;padding:8px 20px 16px;cursor:pointer;max-height:430px;overflow:hidden;transition:max-height var(--t-panel) cubic-bezier(.16,1,.3,1),opacity var(--t-slow) ease,padding var(--t-panel) cubic-bezier(.16,1,.3,1)}
+.m-np-disc{position:relative;width:min(268px,44vh);aspect-ratio:1/1;display:grid;place-items:center;isolation:isolate}
+/* 黑胶本体：近黑圆盘 + 细密同心纹。
+   纹路用 repeating-radial-gradient 一次画完（4px 一格），不必往 DOM 里塞 40 个节点。
+   投影分两层（Y8 / Y28）且带扩散，唱片才像「浮」在背景上而不是贴上去的。 */
+.m-np-disc::before{content:'';position:absolute;inset:0;border-radius:50%;
+  background:repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.06) 0 1px,rgba(0,0,0,0) 1px 4px),
+             radial-gradient(circle at 50% 50%,#26262a 0%,#111114 62%,#0a0a0c 100%);
+  box-shadow:0 8px 18px -6px rgba(0,0,0,.42),0 28px 60px -18px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.07)}
+/* 高光扫过：真黑胶的反光会随盘转动而移动。纹路本身各向同性、转了看不出来，
+   所以只让这道 conic 扇形跟着转（与封面同速），静止时读作「一张盘」，转起来才有唱片的味道。 */
+.m-np-disc::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 0deg,rgba(255,255,255,0) 0deg,rgba(255,255,255,.13) 26deg,rgba(255,255,255,0) 76deg,rgba(255,255,255,0) 198deg,rgba(255,255,255,.06) 248deg,rgba(255,255,255,0) 300deg);
+  animation:m-np-spin 24s linear infinite;animation-play-state:paused}
+.music-lyric.playing .m-np-disc::after{animation-play-state:running}
+/* 封面 = 唱片中央的标签（label）。72% 留出约 14% 的纹路圈 —— 黑胶感全靠这一圈，
+   之前 78% 时纹路几乎被吃光，看起来只是个白底圆照片。 */
+.m-np-cover{position:relative;width:72%;aspect-ratio:1/1;border-radius:50%;overflow:hidden;background:#1a1a1d;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 2px 10px rgba(0,0,0,.45);animation:m-np-spin 24s linear infinite;animation-play-state:paused;z-index:1}
+.music-lyric.playing .m-np-cover{animation-play-state:running}
+.m-np-cover img{width:100%;height:100%;object-fit:cover;display:block}
+/* animation-play-state 而不是加/删 animation —— 后者会在暂停时把角度归零（唱片「弹回去」）。 */
+@keyframes m-np-spin{to{transform:rotate(360deg)}}
+/* 声波：三圈光环绕着唱片「呼吸」。
+   早先的做法是扩散到 2.15 倍 —— 但舞台宽度只有唱片的 1.26 倍，环一出门就被
+   overflow:hidden 切掉，屏幕上留下几段莫名其妙的橙色弧线（像划痕）。
+   现在把生长幅度收到 1.15 倍（367px → 422px），靠**透明度**表达「扩散」，
+   整圈始终完整可见；三圈错开 1.13s，看起来是连续的波纹。 */
+.m-np-ring{position:absolute;inset:-4%;border-radius:50%;border:1px solid var(--accent);opacity:0;animation:m-np-wave 3.4s cubic-bezier(.4,0,.6,1) infinite;will-change:transform,opacity;pointer-events:none}
+.m-np-ring:nth-of-type(2){animation-delay:1.13s}
+.m-np-ring:nth-of-type(3){animation-delay:2.26s}
+.music-lyric:not(.playing) .m-np-ring{animation:none;opacity:0}
+@keyframes m-np-wave{0%{transform:scale(1);opacity:.34}70%{opacity:.1}100%{transform:scale(1.15);opacity:0}}
+/* 无障碍：开了「减少动态效果」就只保留静态唱片 */
+@media(prefers-reduced-motion:reduce){
+  .m-np-cover,.m-np-disc::after{animation:none}
+  .m-np-ring{animation:none;opacity:0}
+  .music-lyric:not([hidden]) .m-np-stage,.music-lyric:not([hidden]) .m-lyric-body,.music-lyric:not([hidden]) .m-np-controls{animation:none}
+}
+.m-np-meta{text-align:center;max-width:100%;min-width:0}
+.m-np-meta h2{margin:0 0 7px;font:600 21px/1.3 sans-serif;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:82vw}
+.m-np-meta p{margin:0;color:var(--ink);opacity:.55;font:12.5px/1.5 sans-serif;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:82vw}
+
+/* 歌词区：app 播放器的灵魂是「上下渐隐 + 当前句居中放大」。
+   上下留白是**功能性**的：没有它，第一行永远滚不到中间（scrollTop 不能为负），
+   当前句会一直贴在顶部。
+   mask 让未唱到 / 已唱过的歌词自然淡出，比逐行算 opacity 稳（滚动时不闪）。 */
+.m-lyric-body{position:relative;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;width:100%;max-width:760px;margin:0 auto;box-sizing:border-box;padding:clamp(40px,17vh,150px) max(26px,env(safe-area-inset-left,0px));scroll-behavior:smooth;text-align:center;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 80%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 80%,transparent 100%)}
+/* 歌词行：只动 transform / opacity。
+   之前是「当前行改 font-size」，那会触发布局重排 —— 整块歌词在滚动时跟着抖；
+   line-height 固定 30px 也是同理：字号一变，倍数行高会把下面几行顶下去。 */
+.m-lyric-line{padding:6px 0;color:var(--ink);opacity:.28;font-size:16px;line-height:30px;letter-spacing:.02em;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;cursor:pointer;transform:scale(1);transform-origin:center center;transition:opacity var(--t-base) ease,transform var(--t-base) ease,color var(--t-base) ease;will-change:transform,opacity}
+.m-lyric-line:hover{opacity:.68}
+/* 当前行：放大 12% + 加粗 + 一层极淡的 accent 光晕。
+   光晕不是为了炫技 —— 模糊背景本身对比度低，纯改颜色会让「当前句」淹没在中间灰里。 */
+.m-lyric-line.active{opacity:1;color:var(--accent);font-weight:600;transform:scale(1.12);text-shadow:0 0 22px color-mix(in srgb,var(--accent) 30%,transparent)}
+.m-lyric-line.plain{cursor:default;opacity:.9;transform:none}
+.m-lyric-tr{display:block;font-size:12.5px;line-height:20px;font-weight:400;color:var(--muted);margin-top:2px;letter-spacing:.02em}
+.m-lyric-line.active .m-lyric-tr{color:var(--accent);opacity:.72}
+.m-lyric-empty{padding:32px 8px;text-align:center;color:var(--muted);opacity:.8;font:14px/1.8 sans-serif}
+
+/* 「点专辑看歌词」：舞台**塌陷**而不是 display:none ——
+   后者是瞬变，与 App 的「翻面」手感差很远；max-height 过渡让歌词区平滑涨上来。 */
+.music-lyric.lyric-only .m-np-stage{max-height:0;opacity:0;padding-top:0;padding-bottom:0;pointer-events:none}
+
+/* 控制条：进度 + 上一首/播放/下一首。
+   宽度收敛到 640px：之前横跨整屏的那条细线把画面切成上下两半，
+   而按钮只有 220px 宽，视觉上完全不成组。 */
+.m-np-controls{flex:0 0 auto;width:100%;max-width:640px;margin:0 auto;box-sizing:border-box;padding:4px max(24px,env(safe-area-inset-left,0px)) 0}
+/* 播放器页的提示行：与播放条里那条同源（note() 双写），文案一致、位置不同 */
+.m-np-note{margin:0 0 3px;text-align:center;color:var(--ink);opacity:.72;font:11.5px/1.5 sans-serif}
+.m-np-note[hidden]{display:none}
+.m-np-note.bad{color:var(--danger)}
+.m-np-progress{display:flex;align-items:center;gap:12px}
+/* 等宽数字 + tabular-nums：时间在跳秒时宽度不变，否则整行会左右微抖。 */
+.m-np-progress span{flex:0 0 auto;color:var(--ink);opacity:.52;font:11.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;min-width:38px;text-align:center;letter-spacing:.02em}
+/* 进度条必须自定义外观：全局的 `input{background:var(--on-strong);border:1px solid …}` 会把 range 画成
+   一条白色粗条 —— 压在模糊背景上几乎看不出进度。
+   已播 / 未播两段色由 JS 写 --seek-pct 控制（纯 CSS 的 range 无法表达「已播」）。
+   轨道用中灰半透明而不是 var(--line)：line 是浅米色，在浅色背景上看不见，中灰对深浅两套主题都不挑。 */
+#m-np-seek,#m-pb-seek{-webkit-appearance:none;appearance:none;background:transparent;border:0;padding:0;height:26px;cursor:pointer}
+#m-np-seek::-webkit-slider-runnable-track{height:3px;border-radius:4px;background:linear-gradient(to right,var(--accent) 0 var(--seek-pct,0%),rgba(128,128,128,.34) var(--seek-pct,0%) 100%)}
+#m-np-seek::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border:0;border-radius:50%;background:var(--on-strong);box-shadow:0 0 0 1px rgba(0,0,0,.10),0 2px 6px rgba(0,0,0,.32);margin-top:-4.5px}
+#m-np-seek::-moz-range-track{height:3px;border-radius:4px;background:rgba(128,128,128,.34)}
+#m-np-seek::-moz-range-progress{height:3px;border-radius:4px;background:var(--accent)}
+#m-np-seek::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--on-strong);box-shadow:0 0 0 1px rgba(0,0,0,.10),0 2px 6px rgba(0,0,0,.32)}
+#m-pb-seek::-webkit-slider-runnable-track{height:3px;border-radius:4px;background:rgba(128,128,128,.34)}
+#m-pb-seek::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border:0;border-radius:50%;background:var(--accent);margin-top:-4.5px}
+#m-pb-seek::-moz-range-track{height:3px;border-radius:4px;background:rgba(128,128,128,.34)}
+#m-pb-seek::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--accent)}
+#m-np-seek{flex:1 1 auto;min-width:60px;accent-color:var(--accent)}
+.m-np-btns{display:flex;align-items:center;justify-content:center;gap:30px;margin-top:10px}
+/* 前后切换用无边框图标（App 里就是这样）；带边框的白底方块看起来像表单按钮。 */
+.m-np-skip{width:46px;height:46px;padding:0;border:0;background:transparent;color:var(--ink);opacity:.72;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--t-base) ease,background var(--t-base) ease,transform var(--t-fast) ease}
+.m-np-skip:hover{opacity:1;background:rgba(128,128,128,.14)}
+.m-np-skip:active{transform:scale(.94)}
+/* 主按钮：一圈 accent 柔光当「声场」。56px 在桌面上显得怯，68px 在 375px 下会挤掉两侧图标，
+   62px 是试出来的折中。color-mix 不被支持时整条 box-shadow 会被丢弃 —— 只是少了光晕，不会崩。 */
+.m-np-play{width:62px;height:62px;min-width:0;padding:0;border:0;border-radius:50%;background:var(--accent);color:var(--on-strong);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 14%,transparent),0 10px 26px -6px color-mix(in srgb,var(--accent) 55%,transparent);transition:filter var(--t-base) ease,transform var(--t-base) ease,box-shadow var(--t-base) ease}
+.m-np-play:hover{filter:brightness(1.06);box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 17%,transparent),0 12px 30px -6px color-mix(in srgb,var(--accent) 60%,transparent)}
+.m-np-play:active{transform:scale(.95)}
+.m-lyric-hint{margin:10px 0 2px;text-align:center;color:var(--muted);opacity:.5;font:11px/1.6 sans-serif;letter-spacing:.06em}
+
+/* 入场：一次编排好的序列（唱片先落位、歌词随后浮现），胜在一堆零散微交互。
+   从 [hidden] 切到显示时 CSS 动画会重新开始，不需要 JS 加 class。
+   `both` 让动画结束后保持终态 —— 否则会和 lyric-only 的过渡抢 transform。 */
+.music-lyric:not([hidden]) .m-np-stage{animation:m-np-rise .52s cubic-bezier(.16,1,.3,1) both}
+.music-lyric:not([hidden]) .m-lyric-body{animation:m-np-fade .58s ease-out 60ms both}
+.music-lyric:not([hidden]) .m-np-controls{animation:m-np-fade .58s ease-out 120ms both}
+@keyframes m-np-rise{from{opacity:0;transform:translateY(16px) scale(.975)}to{opacity:1;transform:none}}
+@keyframes m-np-fade{from{opacity:0}to{opacity:1}}
+body.lyric-open .music-playbar{display:none}
+
+/* ── 宽屏（≥900px）：封面与歌词**左右分栏** ──
+   竖排那套是给手机看的。直接搬到 1180px 桌面上，内容只占中间 760px、两侧全是空白，
+   看起来就是「手机 App 塞进了浏览器」。分栏之后视觉重心才站得住。
+   用 grid 而不是 flex-wrap：grid 的 1fr 行会自动吃掉剩余高度，
+   flex-wrap 则要靠 align-content 猜，顶部那一行会被一起拉高。 */
+@media(min-width:900px){
+  .music-lyric{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:clamp(28px,4vw,72px);transition:grid-template-columns var(--t-panel) cubic-bezier(.16,1,.3,1),column-gap var(--t-panel) cubic-bezier(.16,1,.3,1);padding-left:max(56px,env(safe-area-inset-left,0px));padding-right:max(56px,env(safe-area-inset-right,0px))}
+  .m-lyric-head{grid-column:1/-1;grid-row:1;max-width:100%;padding-left:0;padding-right:0}
+  .m-np-stage{grid-column:1;grid-row:2;max-height:none;justify-content:center;align-self:center;padding:6px 0 10px;gap:22px}
+  .m-np-disc{width:min(340px,42vh)}
+  .m-np-meta h2{max-width:100%}
+  .m-np-meta p{max-width:100%}
+  .m-lyric-body{grid-column:2;grid-row:2;max-width:100%;margin:0;padding:clamp(40px,16vh,140px) 0}
+  .m-np-controls{grid-column:1/-1;grid-row:3;max-width:760px;margin:0 auto;padding-left:0;padding-right:0}
+  /* 宽屏切歌词：收的是**列宽**，不是高度。min-width:0 必须给 ——
+     否则固定宽度的唱片会撑住这一列，列宽收不到 0，翻面动画就变成「什么都没发生」。 */
+  .music-lyric.lyric-only{grid-template-columns:0 minmax(0,1fr);column-gap:0}
+  .music-lyric.lyric-only .m-np-stage{min-width:0;opacity:0;pointer-events:none;overflow:hidden;padding:0}
+}
+.m-pb-cover{flex:0 0 38px;width:38px;height:38px;border-radius:4px;background:var(--paper);border:1px solid var(--line);overflow:hidden}
+.m-pb-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.m-pb-meta{flex:0 1 auto;min-width:0;max-width:240px}
+.m-pb-meta strong{display:block;font:13.5px sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-pb-meta span{display:block;color:var(--muted);font:12px sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-pb-tag{flex:0 0 auto;font:11px sans-serif;padding:2px 6px;border-radius:4px;background:var(--warning);color:var(--on-strong)}
+.m-pb-tag[hidden]{display:none}
+#m-pb-seek{flex:1 1 auto;min-width:80px;accent-color:var(--accent)}
+.m-pb-time{flex:0 0 auto;color:var(--muted);font:12px monospace}
+.m-pb-btn{flex:0 0 auto;padding:6px 12px;border:1px solid var(--line);border-radius:4px;font:12.5px sans-serif;color:var(--accent)}
+
+@media(max-width:768px){
+  /* 门户卡片窄屏单列：260px 的两列在 375px 下会被压到 160px，描述文字全变省略号。 */
+  .portal-hero h1{font-size:26px}
+  .portal-grid{grid-template-columns:1fr}
+  .portal-card{padding:16px 14px}
+  /* 详情页窄屏竖排：横排时 132px 封面 + 文字在 375px 下只剩 180px，标题会折成三行。 */
+  .m-detail-head{flex-direction:column;align-items:center;text-align:center;gap:14px}
+  .m-detail-cover{flex:0 0 auto;width:150px}
+  .m-detail-actions{justify-content:center}
+  .music-playbar{flex-wrap:wrap}
+  #m-pb-seek{order:10;flex:1 1 100%}
+  .m-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+  /* 播放器页：375px 下 268px 唱片 + 歌词 + 控制条会把歌词区压到只剩 60px。
+     按钮同步放大到 44px 触摸目标（Apple HIG 的下限）。 */
+  .m-np-icon{width:44px;height:44px}
+  /* 🔴 音质胶囊是**文字**胶囊，不是图标按钮：`.m-np-icon` 的 44px 方框会把它压成
+     「极高→标准」三行竖排（实测 375px 截图里就是这样）。这里单独把宽度放回 auto，
+     文字不换行；顶栏空间够（收起箭头与两个胶囊之间还有 140px 余量）。 */
+  .m-np-qpill{width:auto;height:34px;padding:0 11px}
+  .m-np-pill{white-space:nowrap}
+  /* 375px 下顶栏放不下「正在播放 + 两个胶囊」：这段小字纯装饰，让位给音质与歌词开关。
+     预留 margin-left:auto 把两枚胶囊推到右侧，否则它们会贴在下箭头旁边。 */
+  .m-np-eyebrow{display:none}
+  .m-np-qpill{margin-left:auto}
+  .m-q-menu{min-width:212px;top:calc(58px + env(safe-area-inset-top,0px))}
+  .m-np-disc{width:min(178px,30vh)}
+  .m-np-stage{gap:12px;padding:4px 16px 10px;max-height:296px}
+  .m-np-meta h2{font-size:18px;max-width:88vw}
+  .m-np-btns{gap:18px}
+  .m-np-play{width:58px;height:58px;min-width:0;padding:0}
+  .m-np-controls{padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+  .m-lyric-hint{display:none}
+  /* 歌曲行右侧的「播放」实测只有 ~28px 高：手指一偏就点到整行（进详情页）。 */
+  .m-song-play{min-height:40px;padding:8px 14px;font-size:13px}
+  /* 分页条在 375px 下按钮会挤成两行：按钮放大到 40px 触摸下限，
+     「第 a–b 条 · 共 N 条」独占一行居中（挤在按钮右边会被压成两字一行的碎片）。 */
+  .m-pager{gap:7px;margin-top:14px}
+  .m-pager-btn{min-width:40px;height:40px;padding:0 11px;font-size:14px}
+  .m-pager-btn.nav{padding:0 9px;font-size:17px}
+  .m-pager-info{flex:1 1 100%;order:9;margin-left:0;text-align:center;font-size:11.5px}
+}
+
+/* ===== 阅读页：沉浸式全屏 + 右下角悬浮操作仓（2026-11-02）=====
+ * 用户口径：「阅读的时候滚动应该是全屏，设置改成图标，放到最下角」，参照主流阅读软件。
+ *
+ * 结构变化（DOM 见 public/index.html）：
+ *   原来的 .reader-tools 是**占位的 sticky 横条**（10 个按钮，窄屏会折成两行、吃掉约 80px）。
+ *   现在它整条改成「⋯」的**浮层菜单**（position:fixed，不参与布局），
+ *   常驻入口只剩右下角三个圆形图标：Aa / ☰ / ⋯。
+ *   ⇒ 正文在默认状态下就已经上移约 80px（不必等沉浸态）。
+ *
+ * ⚠️ 这里刻意**不动 .reader-footer**（底部换章 + 进度条）：
+ *   qa-seamless.js 有一条「阅读页脚常驻视口内」的断言，它守的是 10-24 修过的真实问题
+ *   （页脚曾被推到文档末尾、滚出视口）。沉浸态只收顶栏，页脚始终在底部可点。
+ *   要连页脚一起收，得先改那条断言，属另一件事。
+ * ⚠️ 覆盖 .reader-tools 必须在文件末尾：第 73 行给过
+ *   `.reader-tools,.reader-footer{display:flex;justify-content:space-between;...}`，
+ *   同特异度下靠后生效。 */
+
+/* --- ⋯ 浮层菜单（原工具条）--- */
+.reader-tools{
+  position:fixed;right:10px;bottom:calc(148px + env(safe-area-inset-bottom,0px));
+  z-index:6;display:none;flex-direction:column;align-items:stretch;gap:2px;
+  min-width:186px;max-width:calc(100vw - 24px);padding:6px;
+  border:1px solid var(--line);border-radius:10px;background:var(--card);
+  box-shadow:0 12px 32px #00000030;
+}
+body.rd-menu-open .reader-tools{display:flex}
+.reader-tools button{padding:10px 12px;text-align:left;border:0;border-radius:6px;background:none;font:14px/1.4 sans-serif;cursor:pointer}
+.reader-tools button:hover,.reader-tools button:active{background:var(--sunken)}
+#reader-title{order:-1;padding:6px 12px 9px;margin-bottom:4px;border-bottom:1px solid var(--line);font:600 13px/1.4 sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* --- 右下角悬浮仓 --- */
+.rd-dock{position:fixed;right:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-direction:column;gap:9px}
+.rd-dock button{
+  width:42px;height:42px;padding:0;border-radius:50%;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  font:600 15px/1 sans-serif;cursor:pointer;
+  box-shadow:0 4px 14px #00000026;opacity:.94;
+  display:flex;align-items:center;justify-content:center;
+}
+.rd-dock button:active{opacity:1;transform:scale(.96)}
+.rd-dock #open-reader-settings{font-size:14px;letter-spacing:.5px}
+.rd-dock #rd-dock-more{font-size:18px;letter-spacing:2px}
+/* 移动端把可点区域放大到 44px（iOS HIG / Material 都要求 ≥44） */
+@media(pointer:coarse){ .rd-dock button{width:44px;height:44px} }
+
+/* --- 沉浸态：收顶栏，正文铺满 --- */
+body.rd-fullscreen .topbar{display:none}
+/* 设置面板原来是 sticky top:108px（56 顶栏 + 工具条），工具条不再占位 ⇒ 改为贴着顶栏/屏幕顶 */
+.reader-settings{top:calc(56px + env(safe-area-inset-top,0px))}
+body.rd-fullscreen .reader-settings{top:env(safe-area-inset-top,0px)}
+/* 沉浸态下给正文让出安全区，避免首行被状态栏压住 */
+body.rd-fullscreen #reader{padding-top:env(safe-area-inset-top,0px)}
+
+/* --- 阅读页：当前书源（2026-12-02） --- */
+/* ⚠️ 头部整组（书名 + 书源）现在是 `.reader-mid` 包起来的，于是两个既有规则会失效，必须补回来：
+ *   ① `order:-1` 原本挂在 `#reader-title` 上（第 1254 行）—— order 只对**直接**的 flex 子项生效，
+ *      多包一层后它落在包裹层里，标题会掉到「← 返回」下面（实测就是这个错位）；
+ *   ② 头部的 padding / 下边框原本也挂在 `#reader-title` 上，包起来后那一套要挪到包裹层，
+ *      否则会出现「书名下一条线、书源下又一条线」的双横线。
+ * 所以这里把头部外观整体上提到 `.reader-mid`，再把 `#reader-title` 自身的内边距/边框清零。 */
+.reader-tools>.reader-mid{
+  order:-1;align-items:flex-start;
+  padding:6px 12px 9px;margin-bottom:4px;border-bottom:1px solid var(--line);
+}
+.reader-tools>.reader-mid>#reader-title{
+  order:0;padding:0;margin:0;border:0;max-width:100%;
+}
+.reader-source{
+  font:12px/1.3 sans-serif;color:var(--muted);
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  margin-top:3px;
+}

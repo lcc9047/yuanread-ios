@@ -1,0 +1,16 @@
+{
+  "name": "源阅抓取桥",
+  "version": "1.0.0",
+  "manifestVersion": 3,
+  "file": "yuanread-ext.zip",
+  "bytes": 6502,
+  "sha256": "566ef766500ac548621338ff844428cd41dbdd6ad1172dec85859810537f2bee",
+  "files": [
+    "README.md",
+    "background.js",
+    "content.js",
+    "manifest.json"
+  ],
+  "builtAt": "2026-12-05T02:41:17.155Z",
+  "note": "Edge/Chrome 开发人员模式 → 加载解压缩的扩展；解压后选这个目录"
+}

@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>服务器书源维护 · 源阅</title>
+<!-- 单文件、零依赖。只维护**服务端** data/sources.json；浏览器本地书源请在主应用的书源管理页改。 -->
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --line:#e3e6ea; --text:#1c2024; --sub:#6b7280;
+    --accent:#2563eb; --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --chip:#eef2f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14171a; --panel:#1c2024; --line:#2c3238; --text:#e6e8ea; --sub:#9aa3ad;
+           --accent:#5b9bff; --ok:#4ade80; --warn:#fbbf24; --danger:#f87171; --chip:#252b31; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  h1{font-size:15px;margin:0;font-weight:600}
+  .badge{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--sub)}
+  .badge.ok{color:var(--ok)} .badge.warn{color:var(--warn)} .badge.danger{color:var(--danger)}
+  .grow{flex:1}
+  button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{border-color:transparent;background:transparent;color:var(--sub);padding:4px 6px}
+  button.ghost:hover{color:var(--danger)}
+  main{padding:14px 16px 90px;max-width:1180px;margin:0 auto}
+  .note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;color:var(--sub);font-size:13px;margin-bottom:12px}
+  .note b{color:var(--text)}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  input[type=search],input[type=password],input[type=text]{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+  input[type=search]{width:220px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:13px}
+  th{background:var(--chip);font-weight:600;color:var(--sub);white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  tr.off td{opacity:.5}
+  td.name{font-weight:600}
+  td.url{color:var(--sub);word-break:break-all;max-width:280px}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .ops{white-space:nowrap;display:flex;gap:2px}
+  .empty{padding:28px;text-align:center;color:var(--sub)}
+  dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:0;width:min(860px,94vw)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  .dlg-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .dlg-body{padding:12px 14px}
+  textarea{width:100%;min-height:320px;font:12.5px/1.5 ui-monospace,Consolas,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);resize:vertical}
+  .dlg-foot{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  .err{color:var(--danger);font-size:13px}
+  footer{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center}
+  #toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;font-size:13px;z-index:9;max-width:80vw}
+  #toast.show{opacity:.95}
+  #toast.bad{background:var(--danger)}
+  /* 我的分发（只管管理员自己这份分发，不限制第三方地址导入） */
+  .dist{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .dist-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .dist h3{font-size:13px;margin:0;font-weight:600}
+  .dist .sw{display:flex;gap:6px;align-items:center;font-size:13px;padding:2px 8px;border-radius:999px;background:var(--chip)}
+  .dist-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .dist-row input[type=text]{flex:1;min-width:110px}
+  .dist-row input.url{flex:2.2;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+  .dist .tip{color:var(--sub);font-size:12.5px;margin:8px 0 0}
+  .dist .tip b{color:var(--text)}
+  @media (max-width:720px){ .dist-row{flex-wrap:wrap} .dist-row input.url{flex:1 1 100%} }
+  /* 抓取白名单：上报域名以 chip 形式列出，点 × 删除 */
+  .hosts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .hosts .none{color:var(--sub);font-size:12.5px}
+  .host{display:inline-flex;align-items:center;gap:4px;font:12.5px ui-monospace,Consolas,monospace;padding:3px 4px 3px 9px;border-radius:999px;background:var(--chip);border:1px solid var(--line)}
+  .host button{border:none;background:transparent;color:var(--sub);padding:0 3px;font:inherit;line-height:1;border-radius:4px;cursor:pointer}
+  .host button:hover{color:var(--danger)}
+  .host button:disabled{opacity:.3;cursor:not-allowed}
+  .host button:disabled:hover{color:var(--sub)}
+  .mono{font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <h1>服务器书源维护</h1>
+  <span id="who" class="badge">检查权限…</span>
+  <span id="cnt" class="badge">—</span>
+  <span id="dirty" class="badge warn" hidden>有未保存改动</span>
+  <span class="grow"></span>
+  <input id="token" type="password" placeholder="API_TOKEN（可选）" autocomplete="off" title="公网部署且未登录管理员时填这里；只存在本标签页">
+  <button id="reload">重新加载</button>
+  <button id="save" class="primary" disabled>保存到服务器</button>
+</header>
+
+<main>
+  <div class="note">
+    这里维护的是<b>服务端的 <code>data/sources.json</code></b> —— 它的作用是「按 hostname 取请求头」与「公网收紧态的抓取白名单」，
+    也是别人「从网址导入」时拿到的分发源。    <b>浏览器本地书源与本页无关</b>，请在主应用的书源管理页改。
+    <br>「抓取白名单」那块管的是 <code>data/fetch-allow-hosts.json</code>（客户端上报的放行域名）。
+    保存后服务端会<b>立即刷新白名单缓存，无需重启进程</b>。
+  </div>
+  <section class="dist">
+    <div class="dist-head">
+      <h3>我的分发</h3>
+      <label class="sw"><input type="checkbox" id="distEnabled"> 对外分发</label>
+      <span id="distMeta" class="badge">读取中…</span>
+      <span class="grow"></span>
+      <button id="distSave" class="primary">保存分发设置</button>
+    </div>
+    <p class="tip">这里只控制<b>你维护的这份分发</b>的对外开关。关掉后客户端点「从网址导入」会被拒绝并提示「已暂停」；
+      <b>不影响</b>用户从第三方地址导入 —— 那是他们自己的选择。
+      2026-10-29 起客户端<b>不再展示分发地址</b>（导入框已回归单一地址输入框），服务端沿用已有地址配置（默认 <code>/api/sources</code>），
+      保存时原样带上、不会被清空。保存后<b>即时生效，无需重启</b>。</p>
+  </section>
+  <section class="dist">
+    <div class="dist-head">
+      <h3>抓取白名单</h3>
+      <span id="fwMeta" class="badge">读取中…</span>
+      <span class="grow"></span>
+      <button id="fwClear" class="ghost">清空上报条目</button>
+    </div>
+    <p class="tip">这是 <code>/api/fetch</code> 与 <code>/api/hls</code> 的放行名单。客户端<b>保存书源时会自动把域名报上来</b>，
+      这里列的就是上报进来的那部分，可逐条删除。上报<b>只增不减</b>（换设备/清缓存不该删掉别人在用的域名），
+      所以清理只能在这里做 —— 删掉后该站点会立刻回到 <code>403 不在白名单中</code>。
+      内网/保留地址与 IP 字面量由服务端硬闸门拒绝，加不进来。改完<b>即时生效，无需重启</b>。</p>
+    <div class="dist-row">
+      <input id="fwNew" type="text" class="url" placeholder="手动加入域名，如 m.example.org（只填 host，不带 https:// 或路径）">
+      <button id="fwAdd" class="primary">加入</button>
+    </div>
+    <div id="fwList" class="hosts"></div>
+    <p id="fwOther" class="tip"></p>
+  </section>
+  <div class="bar">
+    <input id="q" type="search" placeholder="按名称 / 域名筛选">
+    <button id="add">+ 新增书源</button>
+    <button id="paste">粘贴 JSON 导入</button>
+    <button id="fromLocal">从本机书源导入</button>
+    <button id="fromFile">从文件导入</button>
+    <button id="export">导出 JSON</button>
+    <span class="grow"></span>
+    <span id="hint" class="badge"></span>
+  </div>
+  <table>
+    <thead><tr><th>启用</th><th>名称</th><th>地址</th><th class="num">rv</th><th>网络</th><th>操作</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty" class="empty" hidden>还没有服务端书源。</div>
+</main>
+
+<footer>
+  <span id="foot" class="badge">—</span>
+  <span class="grow"></span>
+  <span class="badge" title="编辑后需手动点保存">改规则记得把 ruleVersion +1</span>
+</footer>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <div class="dlg-head"><strong id="dlgTitle">编辑书源</strong><span class="grow"></span><button type="button" class="ghost" id="dlgClose">✕</button></div>
+    <div class="dlg-body">
+      <textarea id="dlgJson" spellcheck="false"></textarea>
+      <p id="dlgErr" class="err"></p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="dlgPretty">格式化</button>
+      <span class="grow"></span>
+      <button type="button" id="dlgCancel">取消</button>
+      <button type="submit" class="primary" id="dlgOk">确定</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+'use strict';
+let list = [];            // 服务端书源（内存副本，保存时才 PUT）
+let origin = [];          // 加载时的原始快照，用于计算脏差异
+let editing = -1;         // -1 = 新增
+let canSave = false;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function toast(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = bad ? 'show bad' : 'show';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = ''; }, bad ? 4200 : 2200);
+}
+function token() { const v = $('token').value.trim(); return v || ''; }
+function authHeaders(extra) {
+  const h = Object.assign({}, extra);
+  if (token()) h['X-API-Token'] = token();   // 服务端读 Authorization: Bearer / X-API-Token / ?token=
+  return h;
+}
+function markDirty() {
+  const d = JSON.stringify(list) !== JSON.stringify(origin);
+  $('dirty').hidden = !d;
+  $('save').disabled = !d || !canSave;
+  if (d && !canSave) $('save').title = '当前身份没有保存权限（需要管理员登录、API_TOKEN，或从本机访问）';
+  else $('save').title = '';
+}
+
+/* ── 权限：/api/admin/whoami 决定「是不是管理员」；回环地址也算可写（与 authz 同口径） ── */
+async function checkWho() {
+  const el = $('who');
+  try {
+    const r = await fetch('/api/admin/whoami', { credentials: 'include', headers: authHeaders() });
+    if (r.ok) {
+      const d = await r.json();
+      /* 🔴 `/api/admin/whoami` **恒返回 200** —— 未授权也是一种正常答案（见 api-admin.js 注释），
+       * 所以绝不能只看 `r.ok` 就判「可保存」：那样公网匿名用户会看到「可保存 · none」，
+       * 点保存却必然 403（10-29 线上实测踩到）。判据只能是 `d.admin`。
+       * 回环那一档不必单独判：未配 API_TOKEN 时 authz 的 loopback 档会让 d.admin=true；
+       * 配了令牌后回环不再放行，本来就不该显示可保存。 */
+      if (d && d.admin === true) {
+        const who = (d.user && d.user.username) || d.via || '管理员';
+        el.className = 'badge ok'; el.textContent = '可保存 · ' + who; canSave = true;
+      } else if (token()) {
+        // 已经填了令牌但还没生效（或填错）：允许再试，但不谎报「可保存」
+        el.className = 'badge warn'; el.textContent = '令牌未通过 · 点此重试'; canSave = true;
+      } else {
+        el.className = 'badge warn'; el.textContent = '只读 · 需管理员登录或填 API_TOKEN'; canSave = false;
+      }
+    } else {
+      const isLoop = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+      el.className = 'badge warn';
+      el.textContent = isLoop ? '可保存 · 本机访问' : '只读 · 需管理员登录或填 API_TOKEN';
+      canSave = isLoop || !!token();
+    }
+  } catch {
+    el.className = 'badge danger'; el.textContent = '无法连接服务端'; canSave = false;
+  }
+  markDirty();
+}
+
+/* ── 加载 ── */
+async function load() {
+  try {
+    const r = await fetch('/api/sources?t=' + Date.now(), { credentials: 'include', headers: authHeaders(), cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    list = Array.isArray(d) ? d : [];
+    origin = JSON.parse(JSON.stringify(list));
+    $('cnt').textContent = list.length + ' 条';
+    $('foot').textContent = '服务端文件：data/sources.json';
+    render(); markDirty();
+  } catch (e) {
+    toast('加载失败：' + e.message, true);
+  }
+}
+
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const tb = $('rows');
+  const show = list.map((s, i) => ({ s, i })).filter(({ s }) =>
+    !q || (s.bookSourceName || '').toLowerCase().includes(q) || (s.bookSourceUrl || '').toLowerCase().includes(q));
+  $('empty').hidden = list.length > 0;
+  tb.innerHTML = show.map(({ s, i }) => {
+    const on = s.enabled !== false;
+    const px = s.proxy === 'on' ? '走代理' : s.proxy === 'off' ? '直连' : '跟随';
+    return '<tr class="' + (on ? '' : 'off') + '">'
+      + '<td><input type="checkbox" data-act="toggle" data-i="' + i + '"' + (on ? ' checked' : '') + '></td>'
+      + '<td class="name">' + esc(s.bookSourceName || '(未命名)') + '</td>'
+      + '<td class="url">' + esc(s.bookSourceUrl || '') + '</td>'
+      + '<td class="num">' + esc(s.ruleVersion == null ? '—' : s.ruleVersion) + '</td>'
+      + '<td>' + px + '</td>'
+      + '<td><div class="ops">'
+      + '<button class="ghost" data-act="edit" data-i="' + i + '">编辑</button>'
+      + '<button class="ghost" data-act="up" data-i="' + i + '" title="上移">↑</button>'
+      + '<button class="ghost" data-act="down" data-i="' + i + '" title="下移">↓</button>'
+      + '<button class="ghost" data-act="del" data-i="' + i + '">删除</button>'
+      + '</div></td></tr>';
+  }).join('');
+  $('hint').textContent = q ? ('筛出 ' + show.length + ' / ' + list.length) : '';
+}
+
+function openEditor(i) {
+  editing = i;
+  $('dlgTitle').textContent = i < 0 ? '新增书源' : ('编辑：' + (list[i].bookSourceName || ''));
+  $('dlgJson').value = i < 0
+    ? JSON.stringify({ bookSourceName: '', bookSourceUrl: 'https://', bookSourceGroup: '小说', bookSourceType: 0, ruleVersion: 1, enabled: true, searchUrl: '', ruleSearch: { bookList: '', name: '', bookUrl: '' }, proxy: 'auto' }, null, 2)
+    : JSON.stringify(list[i], null, 2);
+  $('dlgErr').textContent = '';
+  $('dlg').showModal();
+}
+
+function validateOne(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('必须是一个 JSON 对象');
+  if (!o.bookSourceUrl) throw new Error('缺少 bookSourceUrl');
+  if (!o.bookSourceName) throw new Error('缺少 bookSourceName');
+  if (!/^https?:\/\//i.test(o.bookSourceUrl)) throw new Error('bookSourceUrl 必须以 http:// 或 https:// 开头');
+  if (o.ruleVersion != null && typeof o.ruleVersion !== 'number') throw new Error('ruleVersion 必须是数字');
+  return o;
+}
+
+/* ── 合并（与客户端「从网址导入」同一套语义：同 bookSourceUrl 覆盖，其余追加） ── */
+function mergeIn(incoming) {
+  let added = 0, updated = 0;
+  for (const raw of incoming) {
+    const s = validateOne(raw);
+    const at = list.findIndex((x) => x.bookSourceUrl === s.bookSourceUrl);
+    if (at >= 0) { list[at] = s; updated++; } else { list.push(s); added++; }
+  }
+  render(); markDirty();
+  $('cnt').textContent = list.length + ' 条';
+  return { added, updated, total: incoming.length };
+}
+
+function parseList(text) {
+  const o = JSON.parse(text);
+  const arr = Array.isArray(o) ? o : [o];
+  if (!arr.length) throw new Error('JSON 里没有任何书源');
+  return arr;
+}
+
+/* ── 保存 ── */
+/* 真正写到服务器：成功返回，失败**抛错**（由调用方决定「只提示」还是「回滚内存」）。
+ * 抽出来的理由：删除必须「立即落盘 + 失败回滚」，而「保存到服务器」按钮只需要提示；
+ * 两者对失败的处置不同，但校验 / 请求 / 白名单刷新这段逻辑必须只有一份。 */
+async function persist() {
+  list.forEach((s, i) => { try { validateOne(s); } catch (e) { throw new Error('第 ' + (i + 1) + ' 条：' + e.message); } });
+  const r = await fetch('/api/sources', {
+    method: 'PUT', credentials: 'include',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(list),
+  });
+  const text = await r.text();
+  if (!r.ok) {
+    let msg = text.slice(0, 200);
+    try { const j = JSON.parse(text); if (j && j.error) msg = j.error; } catch {}
+    throw new Error('HTTP ' + r.status + '：' + msg);
+  }
+  origin = JSON.parse(JSON.stringify(list));
+  markDirty();
+  $('cnt').textContent = list.length + ' 条';
+}
+
+async function save() {
+  if (!canSave) { toast('当前身份没有保存权限：需用管理员账号登录，或在右上角填 API_TOKEN', true); return; }
+  try {
+    await persist();
+    toast('已保存 ' + list.length + ' 条，服务端白名单已刷新');
+  } catch (e) {
+    /* 这里**不回滚**：用户可能只想把这一批改动重试一次，回滚会把他改的内容一起丢掉。
+     * 但 origin 未更新 ⇒ 脏标记继续亮着，刷新前 beforeunload 仍会拦一次。 */
+    toast('保存失败 — ' + e.message, true);
+  }
+}
+
+/* ── 从本机书源导入：读主应用同一个 IndexedDB（库名 yuanread，表 sources） ── */
+function readLocalSources() {
+  return new Promise((resolve) => {
+    let req;
+    try { req = indexedDB.open('yuanread'); } catch { resolve([]); return; }
+    req.onerror = () => resolve([]);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('sources')) { resolve([]); return; }
+      try {
+        const got = db.transaction('sources', 'readonly').objectStore('sources').getAll();
+        got.onsuccess = () => resolve(Array.isArray(got.result) ? got.result : []);
+        got.onerror = () => resolve([]);
+      } catch { resolve([]); }
+    };
+  });
+}
+
+/* ── 事件 ── */
+$('reload').onclick = () => { if (JSON.stringify(list) !== JSON.stringify(origin) && !confirm('有未保存改动，确定放弃并重新加载？')) return; load(); };
+$('save').onclick = save;
+$('q').oninput = render;
+$('add').onclick = () => openEditor(-1);
+$('token').onchange = () => { checkWho(); };
+
+$('rows').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const i = Number(btn.dataset.i), act = btn.dataset.act;
+  if (act === 'edit') return openEditor(i);
+  if (act === 'del') {
+    /* 🔴 删除必须**立即落盘**（2026-10-29 用户报告「删了、刷新又回来」）。
+     * 旧实现只改内存 `list.splice`、等用户再点「保存到服务器」；而只读身份下那个按钮
+     * 是 disabled 的（markDirty 里 `save.disabled = !d || !canSave`）⇒ 用户被卡住：
+     * 界面上看着删掉了、磁盘上没删，一刷新就回来。
+     * 三道保护：① 只读直接拒绝（不动内存，避免制造假象）；
+     *          ② 删到最后一条要额外确认（清空服务端会让白名单失效、所有分类打不开）；
+     *          ③ 落盘失败则回滚内存，保证界面与磁盘一致。 */
+    if (!canSave) { toast('当前只读，无法删除：请用管理员账号登录，或在右上角填 API_TOKEN', true); return; }
+    const gone = list[i];
+    if (!gone) return;
+    if (!confirm('从服务器永久删除「' + (gone.bookSourceName || '') + '」？此操作立即生效。')) return;
+    if (list.length === 1 && !confirm('这是最后一条书源：删除后服务端书源为空，抓取白名单会失效，所有分类/搜索都打不开。确定继续？')) return;
+    const backup = list.slice();
+    list.splice(i, 1); render(); markDirty();
+    try {
+      await persist();
+      toast('已删除「' + (gone.bookSourceName || '') + '」，服务端白名单已刷新');
+    } catch (err) {
+      list = backup; render(); markDirty();
+      toast('删除失败，已还原：' + err.message, true);
+    }
+    return;
+  }
+  if (act === 'up' && i > 0) { const t = list[i]; list[i] = list[i - 1]; list[i - 1] = t; render(); markDirty(); return; }
+  if (act === 'down' && i < list.length - 1) { const t = list[i]; list[i] = list[i + 1]; list[i + 1] = t; render(); markDirty(); return; }
+});
+$('rows').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-act="toggle"]');
+  if (!cb) return;
+  const i = Number(cb.dataset.i);
+  list[i].enabled = cb.checked;
+  render(); markDirty();
+});
+
+$('dlgClose').onclick = $('dlgCancel').onclick = () => $('dlg').close();
+$('dlgPretty').onclick = () => { try { $('dlgJson').value = JSON.stringify(JSON.parse($('dlgJson').value), null, 2); $('dlgErr').textContent = ''; } catch (e) { $('dlgErr').textContent = '不是合法 JSON：' + e.message; } };
+$('dlgForm').onsubmit = (e) => {
+  e.preventDefault();
+  let o;
+  try { o = validateOne(JSON.parse($('dlgJson').value)); }
+  catch (err) { $('dlgErr').textContent = err.message; return; }
+  if (editing < 0) list.push(o); else list[editing] = o;
+  $('dlg').close(); render(); markDirty(); $('cnt').textContent = list.length + ' 条';
+};
+
+$('paste').onclick = () => {
+  const text = prompt('粘贴书源 JSON（数组或单条对象）：');
+  if (!text) return;
+  try { const r = mergeIn(parseList(text)); toast('已并入：新增 ' + r.added + '，覆盖 ' + r.updated + '（点保存生效）'); }
+  catch (e) { toast('解析失败：' + e.message, true); }
+};
+
+$('fromLocal').onclick = async () => {
+  const local = await readLocalSources();
+  if (!local.length) { toast('没读到本机书源（本页需与主应用同源打开）', true); return; }
+  if (!confirm('把本机 ' + local.length + ' 条书源并入服务端列表？同地址的会被本机版本覆盖，保存后才生效。')) return;
+  try { const r = mergeIn(local); toast('已并入：新增 ' + r.added + '，覆盖 ' + r.updated + '（点保存生效）'); }
+  catch (e) { toast('导入失败：' + e.message, true); }
+};
+
+$('fromFile').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try { const r = mergeIn(parseList(await f.text())); toast('已并入：新增 ' + r.added + '，覆盖 ' + r.updated + '（点保存生效）'); }
+    catch (e) { toast('导入失败：' + e.message, true); }
+  };
+  inp.click();
+};
+
+$('export').onclick = () => {
+  const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'server-sources-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+};
+
+/* ── 我的分发（/api/distribute）────────────────────────────────────────────
+ * 与上面那张书源表**互不影响**：那张表是「书源内容」，这块是「内容从哪分发出去」。
+ * 保存走 PUT /api/distribute（要求管理员，与保存书源同口径）。 */
+let dist = { enabled: true, sources: [] };
+
+async function loadDist() {
+  try {
+    const r = await fetch('/api/distribute?t=' + Date.now(), { cache: 'no-store', headers: authHeaders({ Accept: 'application/json' }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    dist = {
+      enabled: d.enabled !== false,
+      sources: (Array.isArray(d.sources) ? d.sources : []).map((x) => ({ name: (x && x.name) || '', url: (x && x.url) || '' })),
+    };
+    renderDist(d);
+  } catch (e) {
+    $('distMeta').className = 'badge danger';
+    $('distMeta').textContent = '读取失败：' + e.message;
+  }
+}
+
+function renderDist(meta) {
+  $('distEnabled').checked = dist.enabled;
+  if (meta) {
+    $('distMeta').className = 'badge';
+    $('distMeta').textContent = meta.source === 'file'
+      ? ('已配置' + (meta.updatedAt ? ' · ' + new Date(meta.updatedAt).toLocaleString() : ''))
+      : '默认值（还没保存过）';
+  }
+  /* 地址列表不再渲染（客户端已不展示「管理员维护的书源」）；
+   * 但 dist.sources 仍原样持有并随保存一起 PUT —— 服务端校验要求「开启时至少一条地址」，
+   * 这里若不带上就会被判 400。 */
+}
+
+$('distEnabled').addEventListener('change', (e) => { dist.enabled = e.target.checked; });
+
+async function saveDist() {
+  const btn = $('distSave');
+  btn.disabled = true;
+  try {
+    /* 地址列表已不在界面展示，这里**原样带回去**；若因读取失败为空则补一条默认值 ——
+     * 服务端校验要求「开启分发时至少一条地址」，不带或带空会被判 400。 */
+    const kept = (dist.sources || [])
+      .filter((s) => String(s.url || '').trim())
+      .map((s) => ({ name: String(s.name || '').trim() || '书源', url: String(s.url).trim() }));
+    const body = {
+      enabled: $('distEnabled').checked,
+      sources: kept.length ? kept : [{ name: '本站书源（管理员维护）', url: '/api/sources' }],
+    };
+    const r = await fetch('/api/distribute', {
+      method: 'PUT', credentials: 'include',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) throw new Error((d && (d.error || (d.errors && d.errors[0]))) || ('HTTP ' + r.status));
+    dist = { enabled: d.enabled !== false, sources: (d.sources || []).map((x) => ({ name: x.name || '', url: x.url || '' })) };
+    renderDist(d);
+    toast('分发设置已保存，客户端立即生效');
+  } catch (e) {
+    toast('保存失败：' + e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('distSave').addEventListener('click', saveDist);
+
+/* ── 抓取白名单（/api/fetch-hosts）─────────────────────────────────────────
+ * 与上面两张表都不同：书源表是「服务端书源内容」，分发是「别人从哪导」，
+ * 这里决定「/api/fetch 与 /api/hls 能打哪些域名」。
+ * 口径差异（见 api-fetch-hosts.js 头注释）：加入走 PUT（同源即可，客户端自动上报用的就是这条），
+ * 删除走 DELETE（**要求管理员** —— 删域名会影响别人，不能开放给客户端）。 */
+let fw = { hosts: [], allowed: [], base: [], sourceHosts: [] };
+
+async function loadFw() {
+  try {
+    const r = await fetch('/api/fetch-hosts?t=' + Date.now(), { cache: 'no-store', headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    fw = {
+      hosts: Array.isArray(d.hosts) ? d.hosts : [],
+      allowed: Array.isArray(d.allowed) ? d.allowed : [],
+      base: Array.isArray(d.base) ? d.base : [],
+      sourceHosts: Array.isArray(d.sourceHosts) ? d.sourceHosts : [],
+    };
+    renderFw();
+  } catch (e) {
+    $('fwMeta').className = 'badge danger';
+    $('fwMeta').textContent = '读取失败：' + e.message;
+  }
+}
+
+function renderFw() {
+  const hosts = fw.hosts;
+  /* 删除要管理员（PUT 只要同源）。只读身份下把 ✕ 直接禁用并写清原因 ——
+   * 让它可点、点了再弹「没有权限」，只会被当成 bug。 */
+  const canDel = canSave;
+  const delTitle = canDel ? '从白名单删除' : '需管理员：右上角填 API_TOKEN 或用管理员账号登录';
+  $('fwMeta').className = 'badge' + (hosts.length ? ' ok' : '');
+  $('fwMeta').textContent = hosts.length + ' 条上报 · 共放行 ' + fw.allowed.length;
+  $('fwList').innerHTML = hosts.length
+    ? hosts.map((h) => '<span class="host">' + esc(h) + '<button type="button" data-fw-del="' + esc(h) + '"'
+        + (canDel ? '' : ' disabled') + ' title="' + delTitle + '">✕</button></span>').join('')
+    : '<span class="none">还没有上报条目 —— 在主应用导入书源后会自动出现。</span>';
+  $('fwClear').disabled = !canDel || !hosts.length;
+  /* 剩下的域名来自服务端书源与硬编码兜底：从这里删不掉（computeAllowedHosts 会重新算回来），
+   * 所以只展示不给按钮，并直接告诉用户该去改哪里 —— 否则「删了又回来」会被当成 bug。 */
+  const others = fw.allowed.filter((h) => !hosts.includes(h));
+  const ro = fw.sourceHosts.filter((h) => !hosts.includes(h));
+  $('fwOther').innerHTML = others.length
+    ? '另有 <b>' + others.length + '</b> 个域名来自<b>服务端书源</b>（' + ro.length + ' 个）与系统兜底（'
+      + fw.base.length + ' 个），删不掉，要改请改上面的书源表：<span class="mono">' + others.map(esc).join('、') + '</span>'
+    : '';
+}
+
+async function fwReq(method, body) {
+  const r = await fetch('/api/fetch-hosts', {
+    method, credentials: 'include',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+  return d;
+}
+
+async function addFw() {
+  const v = String($('fwNew').value || '').trim();
+  if (!v) { toast('先填一个域名', true); return; }
+  try {
+    const d = await fwReq('PUT', { hosts: [v] });
+    $('fwNew').value = '';
+    /* 被闸门拒掉时 added=0 且 rejected 有值：必须把原因说出来，
+     * 否则用户只会看到「点了一下什么也没发生」。 */
+    if (d.rejected && d.rejected.length) toast('已拒绝：' + d.rejected.join('、') + '（内网/保留地址或写法不合法）', true);
+    else toast(d.added ? '已加入白名单，共 ' + d.total + ' 条' : '已在白名单里，无需重复加入');
+    await loadFw();
+  } catch (e) { toast('加入失败：' + e.message, true); }
+}
+
+async function delFw(host) {
+  if (!confirm('从白名单删除 ' + host + '？删除后该站点的抓取会立刻回到 403。')) return;
+  try { await fwReq('DELETE', { hosts: [host] }); toast('已删除 ' + host); await loadFw(); }
+  catch (e) { toast('删除失败：' + e.message, true); }
+}
+
+async function clearFw() {
+  if (!fw.hosts.length) { toast('没有上报条目可清'); return; }
+  if (!confirm('清空全部 ' + fw.hosts.length + ' 条上报域名？只靠自动上报才进白名单的站点会立刻 403（服务端书源声明的域名不受影响）。')) return;
+  try { const d = await fwReq('DELETE', { all: true }); toast('已清空 ' + d.removed + ' 条，剩 ' + d.total + ' 条'); await loadFw(); }
+  catch (e) { toast('清空失败：' + e.message, true); }
+}
+
+$('fwAdd').addEventListener('click', addFw);
+$('fwClear').addEventListener('click', clearFw);
+$('fwNew').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addFw(); } });
+$('fwList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fw-del]');
+  if (b) delFw(b.dataset.fwDel);
+});
+
+window.addEventListener('beforeunload', (e) => {
+  if (JSON.stringify(list) !== JSON.stringify(origin)) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* 填完令牌要重新判权限，否则徽标会一直停在「只读」，用户以为令牌没生效。
+ * 白名单区块的 ✕ / 清空按 canSave 决定是否禁用，所以判完要重渲染一次。 */
+$('token').addEventListener('change', () => { checkWho().then(renderFw).catch(() => {}); });
+
+(async function boot() { await checkWho(); await load(); await loadDist(); await loadFw(); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源阅 · 下载</title>
+<meta name="description" content="源阅安卓版下载。一个自己配书源的阅读器：多书源搜索、正文净化、简繁转换、无缝续读。">
+<style>
+:root{--ink:#28241e;--muted:#847d72;--paper:#f8f4eb;--accent:#c75d36;--line:#e8dfd0;--card:#fffdf8;--good:#3e9d5f;--warn:#c98a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.topbar{height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,5vw,72px);background:var(--card);position:sticky;top:0;z-index:2}
+.brand{font:bold 19px Georgia,serif;letter-spacing:.3px;text-decoration:none;color:var(--ink)}
+.brand span{font:12px sans-serif;color:var(--accent);margin-left:7px;letter-spacing:1px}
+.topbar a.link{font-size:13px;color:var(--muted);text-decoration:none}
+.topbar a.link:hover{color:var(--accent)}
+main{max-width:1060px;margin:auto;padding:0 24px 60px}
+section{padding:46px 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h1{font-size:clamp(26px,4.6vw,38px);line-height:1.3;margin:0 0 14px;font-weight:600;letter-spacing:.2px}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:16px;margin:0 0 6px;font-weight:600}
+p{margin:0 0 10px}
+.lead{font-size:clamp(15px,2vw,17px);color:#5f5850;max-width:62ch}
+.lead + .lead{margin-top:-2px}
+.sub{color:var(--muted);font-size:13px}
+.hero{padding:56px 0 46px}
+.hero-inner{display:flex;gap:40px;align-items:center;flex-wrap:wrap}
+.hero-text{flex:1 1 380px;min-width:0}
+.hero-side{flex:0 0 auto;width:min(230px,60vw)}
+.cta-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:24px 0 14px}
+.btn{display:inline-block;border-radius:4px;padding:13px 26px;font-size:15px;text-decoration:none;border:1px solid var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:#b4512d}
+.btn.ghost{color:var(--accent);background:var(--card)}
+.btn.ghost:hover{background:#f3ecdd}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;color:var(--muted)}
+.chip b{color:var(--accent);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--good);flex:none}
+.facts{display:flex;gap:22px;flex-wrap:wrap;margin-top:6px;color:var(--muted);font-size:13px}
+.facts div{display:flex;align-items:baseline;gap:6px}
+.facts b{color:var(--ink);font-weight:600}
+.grid{display:grid;gap:14px;margin-top:16px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:18px 20px}
+.card p{margin:0;color:#5f5850;font-size:14px}
+.glabel{margin:26px 0 0;font:600 13px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:1px;color:var(--accent)}
+.glabel:first-child{margin-top:0}
+.head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.head .sub{margin-left:auto}
+ol.steps{margin:16px 0 0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 16px 40px;font-size:14px;color:#5f5850}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font:600 13px/26px sans-serif;text-align:center}
+ol.steps li b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+ol.steps li:last-child{padding-bottom:0}
+.note{border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:4px;background:var(--card);padding:16px 18px;margin-top:20px}
+.note h3{margin-bottom:8px;font-size:15px}
+.note ul{margin:0;padding-left:20px;color:#5f5850;font-size:14px}
+.note li{margin-bottom:6px}
+.note li:last-child{margin-bottom:0}
+.tl{list-style:none;margin:24px 0 0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:1px;background:var(--line)}
+.tl li{position:relative;padding:0 0 24px 34px}
+.tl li:last-child{padding-bottom:0}
+.tl li::before{content:"";position:absolute;left:1px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--card);border:2px solid var(--line)}
+.tl li.current::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px rgba(199,93,54,.14)}
+.tl-v{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.tl-v b{font-size:16px;font-weight:600}
+.tl-v .tag{font:600 11px/1 -apple-system,sans-serif;padding:3px 8px;border-radius:3px;background:var(--accent);color:#fff}
+.tl-v .tag.plain{background:#f0e9db;color:var(--muted)}
+.tl-v time{font-size:12px;color:var(--muted);margin-left:auto}
+.tl ul{margin:6px 0 0;padding-left:19px;color:#5f5850;font-size:14px}
+.tl ul li{padding:0 0 3px;position:static}
+.tl ul li::before{content:none}
+footer{border-top:1px solid var(--line);padding:26px clamp(16px,5vw,72px);color:var(--muted);font-size:12.5px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+footer a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line)}
+footer a:hover{color:var(--accent)}
+.stale{color:var(--warn)}
+@media(max-width:560px){
+  main{padding:0 18px 44px}
+  section{padding:36px 0}
+  .hero{padding:38px 0 36px}
+  .hero-side{width:100%}
+  .tl-v time{margin-left:0;width:100%}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/">源阅<span>YUANREAD</span></a>
+  <a class="link" href="/">打开网页版阅读器 →</a>
+</header>
+
+<main>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <h1>把书源握在自己手里</h1>
+        <p class="lead">
+          源阅是安卓上的小说阅读器。书源自己配，搜索和阅读都在本机完成，也不用注册账号。
+        </p>
+        <p class="lead">
+          界面里不放广告，也不做推荐。能搜到什么、要看什么，取决于你配了哪些书源。
+        </p>
+        <div class="cta-row">
+          <a class="btn primary" id="dl" href="/app/yuanread-latest.apk" download>下载安卓版 APK</a>
+          <a class="btn ghost" href="/">先用网页版试试</a>
+        </div>
+        <div class="chip" id="ver"><span class="dot"></span><span id="ver-text">正在读取版本…</span></div>
+        <div class="facts">
+          <div><b id="apk-size">约 9 MB</b><span>安装包</span></div>
+          <div><b>Android 8.0+</b><span>系统要求</span></div>
+          <div><b>免费</b><span>无内购</span></div>
+        </div>
+      </div>
+      <div class="hero-side">
+        <div class="card" style="text-align:center">
+          <div style="font:600 13px/1.6 sans-serif;color:var(--muted);letter-spacing:1px">当前版本</div>
+          <div id="ver-big" style="font:600 30px/1.3 Georgia,serif;color:var(--accent);margin:6px 0 2px">—</div>
+          <div class="sub" id="ver-code">versionCode —</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="head">
+      <h2>功能</h2>
+      <span class="sub">装完之后能用上的</span>
+    </div>
+
+    <div class="glabel">找书</div>
+    <div class="grid g3">
+      <div class="card">
+        <h3>多书源聚合搜索</h3>
+        <p>按书源并发搜索，结果按相关性排序。站点塞进来的兜底推荐会被剔除，只留跟关键词相关的书目。</p>
+      </div>
+      <div class="card">
+        <h3>书源自由导入</h3>
+        <p>兼容 Legado 格式。粘贴 JSON、选文件，或者直接填一个网址（服务器或 CDN 上的 <code>sources.json</code> 也认）。</p>
+      </div>
+      <div class="card">
+        <h3>分类发现与分页</h3>
+        <p>按站点分类逐层浏览，可翻页，网格和列表两种视图。</p>
+      </div>
+      <div class="card">
+        <h3>书源校验</h3>
+        <p>逐个体检。连不上的、选择器已经失效的、编码认错的，都会列出来。不用等到翻开某一章，才发现那一章是空的。</p>
+      </div>
+    </div>
+
+    <div class="glabel">读书</div>
+    <div class="grid g3">
+      <div class="card">
+        <h3>无缝续读</h3>
+        <p>滚到本章末尾自动接上下一章。不打断，也不跳视口。读到哪算哪。</p>
+      </div>
+      <div class="card">
+        <h3>目录面板</h3>
+        <p>支持关键字过滤和分卷分组，并标出你正读的那一章。站点塞进目录里的站外广告会被过滤掉。</p>
+      </div>
+      <div class="card">
+        <h3>正文净化</h3>
+        <p>自定义净化词，把站点广告和章末推广从正文里去掉。规则只作用于显示，缓存里的原文不动。</p>
+      </div>
+      <div class="card">
+        <h3>简繁转换</h3>
+        <p>一键简繁互转，在净化之后执行。切换后立刻重画当前章，不用重新抓站。</p>
+      </div>
+      <div class="card">
+        <h3>阅读偏好</h3>
+        <p>字号、行高、段距都能调。内置纸黄、薄荷、夜间三套主题。</p>
+      </div>
+    </div>
+
+    <div class="glabel">管理</div>
+    <div class="grid g3">
+      <div class="card">
+        <h3>书架与进度</h3>
+        <p>加入书架就自动记进度，最近阅读随时接着看。书架支持单本删除和批量管理。</p>
+      </div>
+      <div class="card">
+        <h3>跨设备同步（可选）</h3>
+        <p>登录后，书架与阅读进度同步到你自己部署的服务端。不登录，数据只留在这台设备上。</p>
+      </div>
+      <div class="card">
+        <h3>应用内更新</h3>
+        <p>启动时静默查一次新版本。有新版本会在「设置」页签和「关于」入口亮一个小红点，进过「关于」页就消失。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="traits">
+    <div class="head">
+      <h2>特点</h2>
+      <span class="sub">它是怎么做出来的</span>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>原生安卓实现</h3>
+        <p>用 Kotlin 和 Jetpack Compose 写的，滚动和缩放来自系统。正文渲染自己掌控，不受站点排版影响。</p>
+      </div>
+      <div class="card">
+        <h3>两端同一套规则引擎</h3>
+        <p>书源规则用受限的声明式子集，包括 CSS 选择器、XPath、JSONPath、正则和模板变量。网页版和安卓端共用同一套语义，另有对拍用例盯着两端行为一致。</p>
+      </div>
+      <div class="card">
+        <h3>真实站点的坑都处理过</h3>
+        <p>GBK、GB2312 站按声明的字符集解码，整章乱码不会出现。被 Cloudflare 拦的站，可以在书源里填 <code>cf_clearance</code>。这些是抓站时真会遇到的问题，模板盖不住。</p>
+      </div>
+      <div class="card">
+        <h3>书源三层合并</h3>
+        <p>内置底稿、服务器远程快照、你自己导入的源，三份合并。按 <code>ruleVersion</code> 严格比较，版本更高的才替换，不会把你改过的源悄悄冲掉。</p>
+      </div>
+      <div class="card">
+        <h3>更新包三重校验</h3>
+        <p>客户端比对包名、签名指纹和 https 要求，三项全过才提示更新。签名对不上时干脆不提示，也不给你一个没校验过的安装包。</p>
+      </div>
+      <div class="card">
+        <h3>书源和进度都存在本机</h3>
+        <p>书源、书架、阅读进度、净化词都存本地。要用同步，连的也是你自己部署的服务端，不经过第三方。</p>
+      </div>
+      <div class="card">
+        <h3>账号是可选功能</h3>
+        <p>账号只用来跨设备同步。不注册也能搜书、读书、管书架。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="pros">
+    <div class="head">
+      <h2>优势</h2>
+      <span class="sub">相比「装一个现成阅读 App」</span>
+    </div>
+    <div class="grid g3">
+      <div class="card">
+        <h3>界面里没有广告位</h3>
+        <p>没有留给广告或推广的位置。搜索结果是站点返回的书目，按相关性排。</p>
+      </div>
+      <div class="card">
+        <h3>不锁定书源</h3>
+        <p>换个书源就是导入一份 JSON。站点失效时改规则，不用整包等作者更新。</p>
+      </div>
+      <div class="card">
+        <h3>找书到接着读，不用换 App</h3>
+        <p>搜索、试读、入架、记进度、换设备接着读，都在同一个应用里。</p>
+      </div>
+      <div class="card">
+        <h3>只在有新版本时提醒一次</h3>
+        <p>提醒是页签上的一个小红点，不弹窗，不打断你正在读的章节。</p>
+      </div>
+      <div class="card">
+        <h3>更新由你自己点</h3>
+        <p>更新入口是「打开下载地址」，不后台静默替换。装不装、什么时候装，你决定。</p>
+      </div>
+      <div class="card">
+        <h3>与网页版互补</h3>
+        <p>电脑上用网页版，手机上用 App。登录同一账号时，书架与进度一致。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="history">
+    <div class="head">
+      <h2>版本迭代</h2>
+      <span class="sub">最近几版改了什么（由新到旧）</span>
+    </div>
+    <ol class="tl" id="tl">
+      <li data-code="8">
+        <div class="tl-v"><b>1.7</b><span class="tag">最新</span><time>2026-09-19</time></div>
+        <ul>
+          <li>搜索可以按书源筛选：只想在某几个站里搜，就选中它们（不选＝搜全部）</li>
+          <li>支持「详情页与目录分开」的书源（如七猫中文网），目录能正常列出了</li>
+          <li>奇优影院：补上封面与正文；随包书源与网页版对齐（11 条）</li>
+        </ul>
+      </li>
+      <li data-code="7">
+        <div class="tl-v"><b>1.6</b><span class="tag plain">versionCode 7</span><time>2026-09-18</time></div>
+        <ul>
+          <li>书源可以删了（含随包内置的）：删掉不会自己回来，重新导入同一地址即可恢复</li>
+          <li>浏览页只显示「已启用」的书源；换新图标，统一圆角与触摸反馈</li>
+        </ul>
+      </li>
+      <li data-code="6">
+        <div class="tl-v"><b>1.5</b><span class="tag plain">versionCode 6</span><time>2026-09-17</time></div>
+        <ul>
+          <li>有新版本时，「关于」入口与「设置」页签显示小红点；进「关于」页看过即清</li>
+        </ul>
+      </li>
+      <li data-code="5">
+        <div class="tl-v"><b>1.4</b><span class="tag plain">versionCode 5</span><time>2026-09-17</time></div>
+        <ul>
+          <li>应用内检查更新：版本判定、更新说明、一键打开下载地址</li>
+        </ul>
+      </li>
+      <li data-code="4">
+        <div class="tl-v"><b>1.3</b><span class="tag plain">versionCode 4</span><time>2026-09-17</time></div>
+        <ul>
+          <li>设置页按分类分组：主页只留分类导航，设置项各自进二级页</li>
+          <li>安卓签名固定化：构建不再依赖机器本地的 debug 签名</li>
+        </ul>
+      </li>
+      <li data-code="3">
+        <div class="tl-v"><b>1.2</b><span class="tag plain">versionCode 3</span><time>2026-09-17</time></div>
+        <ul>
+          <li>书源导入新增「从网址」：可直接填服务器或 CDN 上的 sources.json，也支持订阅地址</li>
+          <li>修掉一个「导入后同一书源出现两次」的缺陷</li>
+        </ul>
+      </li>
+      <li data-code="2">
+        <div class="tl-v"><b>1.1</b><span class="tag plain">versionCode 2</span><time>2026-09-17</time></div>
+        <ul>
+          <li>搜索结果按相关性过滤：剔除站点兜底推荐，只留与关键词相关的书目</li>
+          <li>书源支持粘贴导入</li>
+        </ul>
+      </li>
+      <li data-code="1">
+        <div class="tl-v"><b>1.0</b><span class="tag plain">versionCode 1</span><time>2026-09-16</time></div>
+        <ul>
+          <li>首个可安装版本：书源、搜索、分类发现、阅读页、书架与阅读进度</li>
+        </ul>
+      </li>
+    </ol>
+    <p class="sub" style="margin-top:18px">
+      标「最新」的那一版是页面实时从服务端读的。服务端发新版后，这里会自动跟着变。
+    </p>
+  </section>
+
+  <section id="install">
+    <div class="head">
+      <h2>安装</h2>
+      <span class="sub">从本站直接下载安装</span>
+    </div>
+    <ol class="steps">
+      <li><b>下载安装包</b>点上方按钮下载 <code>yuanread-latest.apk</code>，约 9 MB。</li>
+      <li><b>允许未知来源</b>系统会提示来源不可信。这是直装 APK 的正常提示，在弹窗里允许一次即可。</li>
+      <li><b>安装并打开</b>首次启动自带一份内置书源，可以直接搜书，也可以导入自己的书源。</li>
+      <li><b>（可选）登录同步</b>有自己的服务端时，在「设置 → 账号与同步」填上地址并登录，就能跨设备同步书架与进度。</li>
+    </ol>
+
+    <div class="note">
+      <h3>开始前请知悉</h3>
+      <ul>
+        <li>本应用<strong>不上架任何应用商店</strong>，只从这里直接安装，需要允许一次「未知来源」。</li>
+        <li>当前使用<strong>固定的测试签名</strong>。将来改为正式签名发布时，需要<strong>先卸载再安装</strong>。书架与进度有云端同步可以恢复，但你自定义的净化词和导入的书源要先导出。</li>
+        <li>要求 <strong>Android 8.0 及以上</strong>。</li>
+        <li>手机端暂未支持三件事：<strong>整本离线缓存</strong>；依赖 JS 动态渲染的书源；网页版那套后台管理台。</li>
+        <li>小说内容来自你配置的书源站点。本应用不提供、也不存储任何书籍内容。</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span>源阅 · YUANREAD</span>
+  <a href="/">网页版阅读器</a>
+  <a href="/app/yuanread-latest.apk">直接下载 APK</a>
+  <span id="foot-ver" class="sub" style="margin-left:auto"></span>
+</footer>
+
+<script>
+(function () {
+  var elText = document.getElementById('ver-text');
+  var elBig = document.getElementById('ver-big');
+  var elCode = document.getElementById('ver-code');
+  var elDl = document.getElementById('dl');
+  var elFoot = document.getElementById('foot-ver');
+  var elSize = document.getElementById('apk-size');
+
+  function markCurrent(code) {
+    /* 只取时间线的直接子项：内层 <ul><li> 是每版的改动条目，它们没有 data-code */
+    var items = document.querySelectorAll('#tl > li');
+    for (var i = 0; i < items.length; i++) {
+      var isCur = Number(items[i].getAttribute('data-code')) === code;
+      items[i].classList.toggle('current', isCur);
+      var tags = items[i].querySelectorAll('.tag');
+      if (tags.length) {
+        if (isCur) { tags[0].className = 'tag'; tags[0].textContent = '最新'; }
+        else { tags[0].className = 'tag plain'; }
+      }
+    }
+  }
+
+  fetch('/api/app/version', { headers: { Accept: 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (v) {
+      elText.textContent = '当前版本 ' + v.versionName + '（versionCode ' + v.versionCode + '）';
+      elBig.textContent = v.versionName;
+      elCode.textContent = 'versionCode ' + v.versionCode;
+      elDl.setAttribute('href', v.downloadUrl);
+      elFoot.textContent = '最新版 ' + v.versionName;
+      markCurrent(v.versionCode);
+    })
+    .catch(function () {
+      elText.textContent = '版本信息暂时取不到（不影响下载）';
+      elText.className = 'stale';
+      elCode.textContent = 'versionCode —';
+      markCurrent(-1);
+    });
+
+  fetch('/app/yuanread-latest.apk', { method: 'HEAD' })
+    .then(function (r) {
+      var n = Number(r.headers.get('content-length'));
+      if (n > 0) elSize.textContent = (n / 1048576).toFixed(1) + ' MB';
+    })
+    .catch(function () { /* 保留「约 9 MB」的兜底文案 */ });
+})();
+</script>
+
+</body>
+</html>

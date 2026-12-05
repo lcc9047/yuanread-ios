@@ -1,0 +1,116 @@
+{
+  "note": "跨端常量对应表 —— 双端（网页端 public/js/*.js / 安卓端 android-app/app/src/main）**必须保持一致**的常量的单一数据源。本文件是**手写声明**，其正确性由 android-app/tools/check-cross-consts.js **读源码本体**校验（不是让本文件自己说了算）。改任一端常量后必须跑该脚本；漂移会红。格式（缩进/必填键/类型/id 唯一）由 scripts/check-cross-consts-format.js 守。",
+  "declaredBy": "本文件声明「哪些常量被刻意复制到了两端、各自叫什么、期望值是多少」",
+  "verifiedBy": "android-app/tools/check-cross-consts.js（读两端源码正则取值 → 与本文件的 expect 逐项比对）",
+  "verifyCommand": "node android-app/tools/check-cross-consts.js",
+  "verifyCommandFront": "node tests/qa-cross-consts.js",
+  "why": [
+    "这些常量都是「复制到两端」而非共享 —— 仓库没有跨语言共享常量的机制（前端零构建、安卓是 Kotlin）。",
+    "漂移后果的共同特征：**两端行为不同，且都不报错**（静默分叉）。",
+    "因此判据不是「这个常量重不重要」，而是「漂移后有多静默」。",
+    "`notYetCovered` 于 2026-09-17（批 5.5）清零：原 4 项已全部补上守卫。若将来又出现「值一致但没守卫」的常量，放回这一栏并写清 reason。"
+  ],
+  "updatedAt": "2026-10-16",
+  "consts": [
+    {
+      "id": "CHAPTER_PAGE_SIZE",
+      "capability": "详情页目录分页",
+      "risk": "中",
+      "guard": "check-cross-consts",
+      "web": { "file": "public/js/catalog.js", "name": "CHAPTER_PAGE_SIZE", "line": 104, "expect": 100 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/ui/MainViewModel.kt", "name": "DETAIL_PAGE_SIZE", "line": 2076, "expect": 100 },
+      "driftConsequence": "同一本书的目录在两端页数不同；用户按网页端记住的「第 3 页」在手机上落在别的章附近。不报错。",
+      "note": "安卓端名字不同（DETAIL_PAGE_SIZE），注释里只是**文字提及**网页端常量名 —— 正则必须按行号+名字双重定位，不能只靠注释里的字符串。"
+    },
+    {
+      "id": "SEARCH_SOURCE_TIMEOUT",
+      "capability": "单书源搜索硬超时",
+      "risk": "中",
+      "guard": "check-cross-consts",
+      "web": { "file": "public/js/search.js", "name": "SEARCH_SOURCE_TIMEOUT", "line": 18, "expect": 18000 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/data/Searcher.kt", "name": "sourceTimeoutMs", "line": 76, "expect": 18000 },
+      "driftConsequence": "慢源在两端被跳过的时机不同 ⇒ 同一关键词搜到的书可能不一样（一端等到了、一端已放弃）。不报错。",
+      "note": "⚠️ 安卓端是**实例 `private val`**（不是 `const val`），且带下划线数字字面量 `18_000L`。正则必须同时吃下 `private val`、`_` 分隔符与 `L` 后缀。"
+    },
+    {
+      "id": "CONTENT_MAX_PAGES",
+      "capability": "单章正文翻页合并上限",
+      "risk": "中",
+      "guard": "check-cross-consts",
+      "web": {
+        "file": "public/js/catalog.js",
+        "name": "MAX_PAGES_DEFAULT",
+        "line": 354,
+        "expect": 8,
+        "expr": "Math.min(Number(source.ruleContent?.maxPages)||8,50)"
+      },
+      "android": {
+        "file": "android-app/app/src/main/java/com/yuanread/app/data/ContentLoader.kt",
+        "name": "DEFAULT_MAX_PAGES",
+        "line": 62,
+        "expect": 8
+      },
+      "hardCap": {
+        "web": { "name": "MAX_PAGES_HARD", "line": 217, "expect": 50, "expr": "…,50)" },
+        "android": { "file": "android-app/app/src/main/java/com/yuanread/app/data/ContentLoader.kt", "name": "HARD_MAX_PAGES", "line": 63, "expect": 50 }
+      },
+      "driftConsequence": "一章被拆成多页时，两端合并的页数不同 ⇒ **正文长度不同**（少合并几页就丢一段正文，且不报错）。这是本组里后果最坏的一个。",
+      "note": "网页端**不是命名常量**，是行内字面量 `||8` 与 `,50)`；安卓端是 `private const val`。两边形态完全不同 ⇒ 本项用**表达式抠值**（抠 `||` 后的默认值与 `Math.min` 的第二参）而不是找常量名。"
+    },
+    {
+      "id": "EXPLORE_PAGE_SIZE",
+      "capability": "发现页（分类浏览）分页",
+      "risk": "低",
+      "guard": "check-cross-consts",
+      "web": { "file": "public/js/explore.js", "name": "EXPLORE_PAGE_SIZE", "line": 197, "expect": 9 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/data/Explore.kt", "name": "PAGE_SIZE", "line": 34, "expect": 9 },
+      "driftConsequence": "同一分类在两端页数不同；用户在网页端记住的「第 2 页」在手机上落在别处。不报错。",
+      "note": "⚠️ 批 5 登记时安卓路径写成了 `ui/Explore.kt`，实际在 **`data/`** —— 2026-09-17 批 5.5 的 `scripts/check-cross-consts-format.js` 抓出来的（套件只校验 consts 栏，当时查不到 notYetCovered）。安卓端名字更短：`PAGE_SIZE`。"
+    },
+    {
+      "id": "RECENT_MAX",
+      "capability": "最近阅读保留条数上限",
+      "risk": "低",
+      "guard": "check-cross-consts",
+      "web": { "file": "public/js/shelf.js", "name": "RECENT_MAX", "line": 489, "expect": 30 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/data/Recent.kt", "name": "MAX", "line": 29, "expect": 30 },
+      "driftConsequence": "一端保留 30 条、另一端更少 ⇒ 用户以为「记录丢了」；更少的那端先悄悄丢弃旧记录。不报错。",
+      "note": "⚠️ 安卓端名 `MAX` 是**极常见标识符** ⇒ 正则**不能**全局兜底找 `MAX`，必须靠行号窗口限定。锚点用 `const val MAX = 30`（带上 `const val` 才够特异）。路径同样曾误写成 `ui/Recent.kt`，实际在 **`data/`**。"
+    },
+    {
+      "id": "SEARCH_CACHE_TTL",
+      "capability": "同关键词搜索结果缓存时长",
+      "risk": "低",
+      "guard": "check-cross-consts",
+      "web": { "file": "public/js/search.js", "name": "SEARCH_CACHE_TTL", "line": 18, "expect": 90000 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/data/Searcher.kt", "name": "TTL_MS", "line": 331, "expect": 90000 },
+      "driftConsequence": "缓存窗口不同 ⇒ 同一关键词在两端「是否重新打上游」不一致；受限站点上表现为一端开始限流、另一端照常。不报错。",
+      "note": "⚠️ 安卓端在**内部类 `SearchMemo`** 里（`const val TTL_MS = 90_000L`）—— 四个里定位最深。正则要吃下 `_` 分隔符与 `L` 后缀；名字 `TTL_MS` 也偏通用，同样靠行号窗口限定。"
+    },
+    {
+      "id": "SEARCH_PAGE_SIZE",
+      "capability": "搜索页每个书源每页本数",
+      "risk": "低",
+      "guard": "check-cross-consts",
+      "web": { "file": "public/js/search.js", "name": "SEARCH_PAGE_SIZE", "line": 178, "expect": 20 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/ui/MainViewModel.kt", "name": "SEARCH_PAGE_SIZE", "line": 2090, "expect": 20 },
+      "driftConsequence": "同一关键词在两端的翻页粒度不同 ⇒ 页数与「第 N 页」的含义分叉，用户按一端记的页码在另一端对不上。不报错。",
+      "note": "四个里唯一**两端同名**的。⚠️ 别和 `EXPLORE_PAGE_SIZE`(9) 混 —— 搜索页是 20、发现页是 9，**刻意不同**（见 `Explore.kt` 注释「搜索页是 20，不共用」），所以必须各自单列一项，不能合并成一个「页大小」。"
+    }
+  ],
+  "notYetCovered": [],
+  "alreadyGuardedElsewhere": [
+    {
+      "id": "MAX_TOC_PAGES",
+      "web": { "file": "public/js/net.js", "name": "MAX_TOC_PAGES", "expect": 60 },
+      "android": { "file": "android-app/app/src/main/java/com/yuanread/app/data/BookLoader.kt", "name": "MAX_TOC_PAGES", "expect": 60 },
+      "guardedBy": "EngineRuleParityTest.maxTocPagesMatchesWeb（批 4 新增，读源码本体比对）",
+      "note": "批 4 已收口，**不要**在 check-cross-consts.js 里重复覆盖。"
+    },
+    {
+      "id": "PUSH_DEBOUNCE_MS / PUSH_MIN_GAP_MS / MAX_PASSWORD",
+      "guardedBy": "SyncLogicParityTest",
+      "note": "账号同步常量，已有对拍。同上，不重复覆盖。"
+    }
+  ]
+}

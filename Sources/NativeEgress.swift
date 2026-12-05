@@ -44,7 +44,28 @@ final class NativeEgress: NSObject {
 
     /// documentStart 注入：只包 `同源 + /api/fetch` 的 fetch，其它一律透传。
     /// ⚠️ 必须在应用脚本之前执行（parser-engine 一旦拿到的是原生 fetch，就绕不过去了）。
-    static let bridgeScript = """
+    /// 内置页面专用：把出口钉死在同源 `/api/fetch`。
+    /// 页面自己的判据是「http(s) 协议 + localStorage」，内置场景下会算出 `127.0.0.1:7899`
+    /// （一台根本不存在的本机中继）⇒ 用访问器覆盖：读到的永远是 `/api/fetch?url=`，赋值无效。
+    /// ⚠️ 访问器而不是直接赋值：页面那段 IIFE 会 `window.READER_PROXY = …` 覆盖回去，
+    /// 直接赋值挡不住；也不是 `writable:false`（严格模式下赋值会抛错，页面可能整段不执行）。
+    private static let bundledProxyOverride = """
+    (function () {
+      try {
+        Object.defineProperty(window, 'READER_PROXY', {
+          get: function () { return '/api/fetch?url='; },
+          set: function () {},
+          configurable: true
+        });
+      } catch (e) { /* 覆盖失败也不致命：页面会用中继地址，抓取退回服务器 */ }
+    })();
+    """
+
+    static func bridgeScript(bundled: Bool) -> String {
+        bundled ? (bundledProxyOverride + "\n" + bridgeCore) : bridgeCore
+    }
+
+    private static let bridgeCore = """
     (function () {
       if (window.__YREAD_IOS_EGRESS__) return;
       var handlers = window.webkit && window.webkit.messageHandlers;

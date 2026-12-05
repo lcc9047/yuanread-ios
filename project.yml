@@ -13,6 +13,10 @@ targets:
     sources:
       - path: Sources
       - path: Resources/Assets.xcassets
+      # 内置前端（2026-12-05）：type: folder = 蓝色文件夹引用，整个目录原样拷进 Bundle，
+      # 运行时由 LocalServer 从 Bundle.main/Web 提供 http 源。不加 type 会被摊平成散文件，路径全错。
+      - path: Web
+        type: folder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ltd.lcc1107.yuanread

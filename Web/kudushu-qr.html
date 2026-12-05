@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>苦读书 · 书源导入二维码</title>
+<style>
+  :root{--bg:#f5f6f8;--panel:#fff;--line:#e4e7ec;--text:#15181c;--sub:#6b7280;--accent:#2563eb;--chip:#eef2f7}
+  @media (prefers-color-scheme:dark){:root{--bg:#14171a;--panel:#1b1f24;--line:#2b3138;--text:#e7eaee;--sub:#98a2ae;--accent:#5b9bff;--chip:#242a31}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 56px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:.2px}
+  .sub{color:var(--sub);font-size:13px;margin:0 0 20px}
+  .card{display:flex;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .qr{flex:0 0 148px;width:148px;height:148px;background:#fff;border-radius:10px;padding:6px;border:1px solid var(--line)}
+  .meta{min-width:0}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--sub);margin-bottom:8px}
+  .url{display:block;font:12px/1.5 ui-monospace,Consolas,monospace;word-break:break-all;background:var(--chip);padding:6px 8px;border-radius:8px;color:var(--text)}
+  .desc{color:var(--sub);font-size:12.5px;margin:8px 0 10px}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}
+  button,.dl{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;text-decoration:none}
+  button:hover,.dl:hover{border-color:var(--accent);color:var(--accent)}
+  h2{font-size:14px;margin:26px 0 10px;color:var(--sub);font-weight:600}
+  ol{margin:0;padding-left:20px}
+  ol li{margin:6px 0}
+  code{font:12.5px ui-monospace,Consolas,monospace;background:var(--chip);padding:1px 5px;border-radius:5px}
+  .note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 14px;color:var(--sub);font-size:13px;margin-top:18px}
+  .note b{color:var(--text)}
+  @media (max-width:560px){.card{flex-direction:column;align-items:flex-start}.qr{width:190px;height:190px;flex:none;align-self:center}}
+</style>
+</head>
+<body>
+<main>
+  <h1>苦读书 · 扫码导入</h1>
+  <p class="sub">https://m.kudushu.org · 18 分类 + 13 榜单 · 目录 20 章/页 · 正文合页 6 页</p>
+
+      <section class="card">
+        <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" width="100%" height="100%" shape-rendering="crispEdges" role="img" aria-label="书源导入二维码"><rect width="37" height="37" fill="#ffffff"/><path d="M4 4h7v1h-7zM12 4h1v1h-1zM18 4h1v1h-1zM21 4h1v1h-1zM24 4h1v1h-1zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h2v1h-2zM16 5h1v1h-1zM20 5h1v1h-1zM22 5h3v1h-3zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM15 6h1v1h-1zM17 6h2v1h-2zM20 6h1v1h-1zM23 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM21 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h4v1h-4zM17 8h2v1h-2zM20 8h2v1h-2zM23 8h2v1h-2zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM15 9h4v1h-4zM20 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM13 11h3v1h-3zM17 11h3v1h-3zM24 11h1v1h-1zM4 12h1v1h-1zM7 12h8v1h-8zM17 12h1v1h-1zM20 12h3v1h-3zM24 12h2v1h-2zM28 12h1v1h-1zM30 12h3v1h-3zM4 13h2v1h-2zM9 13h1v1h-1zM11 13h2v1h-2zM14 13h6v1h-6zM23 13h3v1h-3zM28 13h1v1h-1zM30 13h2v1h-2zM4 14h1v1h-1zM8 14h4v1h-4zM15 14h1v1h-1zM17 14h1v1h-1zM19 14h1v1h-1zM22 14h1v1h-1zM28 14h1v1h-1zM30 14h1v1h-1zM4 15h1v1h-1zM9 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM21 15h1v1h-1zM27 15h2v1h-2zM32 15h1v1h-1zM4 16h2v1h-2zM8 16h1v1h-1zM10 16h2v1h-2zM13 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM22 16h2v1h-2zM25 16h2v1h-2zM32 16h1v1h-1zM5 17h3v1h-3zM11 17h1v1h-1zM13 17h1v1h-1zM17 17h3v1h-3zM21 17h2v1h-2zM24 17h3v1h-3zM28 17h2v1h-2zM31 17h2v1h-2zM4 18h1v1h-1zM7 18h1v1h-1zM10 18h2v1h-2zM14 18h2v1h-2zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h1v1h-1zM23 18h1v1h-1zM25 18h1v1h-1zM29 18h2v1h-2zM32 18h1v1h-1zM6 19h4v1h-4zM13 19h2v1h-2zM23 19h2v1h-2zM26 19h2v1h-2zM30 19h1v1h-1zM32 19h1v1h-1zM4 20h3v1h-3zM9 20h3v1h-3zM13 20h2v1h-2zM18 20h3v1h-3zM25 20h1v1h-1zM27 20h1v1h-1zM4 21h2v1h-2zM8 21h1v1h-1zM11 21h1v1h-1zM13 21h2v1h-2zM17 21h3v1h-3zM22 21h2v1h-2zM27 21h5v1h-5zM4 22h2v1h-2zM9 22h4v1h-4zM14 22h1v1h-1zM16 22h1v1h-1zM19 22h2v1h-2zM22 22h2v1h-2zM27 22h1v1h-1zM32 22h1v1h-1zM4 23h2v1h-2zM7 23h2v1h-2zM12 23h3v1h-3zM18 23h1v1h-1zM23 23h2v1h-2zM26 23h1v1h-1zM28 23h3v1h-3zM4 24h2v1h-2zM8 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h2v1h-2zM20 24h2v1h-2zM23 24h9v1h-9zM12 25h2v1h-2zM15 25h1v1h-1zM18 25h2v1h-2zM23 25h2v1h-2zM28 25h2v1h-2zM4 26h7v1h-7zM12 26h1v1h-1zM14 26h2v1h-2zM18 26h4v1h-4zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h2v1h-2zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h3v1h-3zM18 27h4v1h-4zM24 27h1v1h-1zM28 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h2v1h-2zM15 28h1v1h-1zM17 28h3v1h-3zM23 28h6v1h-6zM32 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM14 29h1v1h-1zM16 29h2v1h-2zM19 29h2v1h-2zM22 29h2v1h-2zM27 29h1v1h-1zM29 29h2v1h-2zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h1v1h-1zM15 30h1v1h-1zM19 30h1v1h-1zM24 30h1v1h-1zM28 30h1v1h-1zM31 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM18 31h1v1h-1zM22 31h1v1h-1zM26 31h3v1h-3zM30 31h1v1h-1zM32 31h1v1h-1zM4 32h7v1h-7zM12 32h1v1h-1zM14 32h4v1h-4zM19 32h2v1h-2zM24 32h1v1h-1zM27 32h1v1h-1zM29 32h1v1h-1z" fill="#000000"/></svg></div>
+        <div class="meta">
+          <span class="tag">局域网 · 现在可用</span>
+          <code class="url" data-copy="http://192.168.1.121:4173/kudushu.json">http://192.168.1.121:4173/kudushu.json</code>
+          <p class="desc">手机连同一个 Wi-Fi。注意：手机要开 http://192.168.1.121:4173/ 这份页面再导入，https 页面取 http 地址会被浏览器拦。IP 变了要重出图。</p>
+          <div class="acts">
+            <button class="copy" data-copy="http://192.168.1.121:4173/kudushu.json">复制链接</button>
+            <a class="dl" href="kudushu-lan.png" download>下载 PNG</a>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" width="100%" height="100%" shape-rendering="crispEdges" role="img" aria-label="书源导入二维码"><rect width="37" height="37" fill="#ffffff"/><path d="M4 4h7v1h-7zM12 4h1v1h-1zM14 4h2v1h-2zM17 4h3v1h-3zM22 4h3v1h-3zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h3v1h-3zM20 5h3v1h-3zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM14 6h2v1h-2zM20 6h1v1h-1zM23 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h2v1h-2zM18 7h2v1h-2zM21 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h4v1h-4zM18 8h1v1h-1zM20 8h4v1h-4zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h3v1h-3zM17 9h1v1h-1zM19 9h2v1h-2zM22 9h3v1h-3zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h2v1h-2zM15 11h1v1h-1zM19 11h6v1h-6zM4 12h1v1h-1zM6 12h2v1h-2zM9 12h3v1h-3zM14 12h2v1h-2zM17 12h1v1h-1zM19 12h1v1h-1zM21 12h2v1h-2zM26 12h1v1h-1zM29 12h1v1h-1zM31 12h2v1h-2zM5 13h2v1h-2zM13 13h2v1h-2zM16 13h4v1h-4zM23 13h2v1h-2zM26 13h1v1h-1zM28 13h1v1h-1zM32 13h1v1h-1zM6 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM17 14h1v1h-1zM20 14h1v1h-1zM30 14h2v1h-2zM4 15h4v1h-4zM12 15h1v1h-1zM20 15h1v1h-1zM22 15h1v1h-1zM24 15h3v1h-3zM32 15h1v1h-1zM5 16h8v1h-8zM18 16h2v1h-2zM21 16h1v1h-1zM23 16h1v1h-1zM25 16h1v1h-1zM27 16h1v1h-1zM29 16h2v1h-2zM9 17h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h1v1h-1zM23 17h5v1h-5zM30 17h3v1h-3zM4 18h4v1h-4zM10 18h1v1h-1zM12 18h6v1h-6zM19 18h2v1h-2zM23 18h1v1h-1zM26 18h3v1h-3zM30 18h3v1h-3zM4 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM11 19h1v1h-1zM14 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM24 19h2v1h-2zM28 19h1v1h-1zM31 19h1v1h-1zM8 20h1v1h-1zM10 20h1v1h-1zM16 20h1v1h-1zM18 20h2v1h-2zM22 20h1v1h-1zM24 20h1v1h-1zM27 20h3v1h-3zM31 20h1v1h-1zM6 21h2v1h-2zM9 21h1v1h-1zM11 21h4v1h-4zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM22 21h1v1h-1zM24 21h2v1h-2zM27 21h1v1h-1zM29 21h3v1h-3zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM12 22h2v1h-2zM16 22h4v1h-4zM27 22h1v1h-1zM30 22h1v1h-1zM7 23h2v1h-2zM11 23h2v1h-2zM16 23h7v1h-7zM25 23h3v1h-3zM30 23h1v1h-1zM5 24h1v1h-1zM9 24h7v1h-7zM17 24h5v1h-5zM23 24h8v1h-8zM12 25h2v1h-2zM15 25h1v1h-1zM20 25h5v1h-5zM28 25h5v1h-5zM4 26h7v1h-7zM12 26h1v1h-1zM15 26h1v1h-1zM18 26h1v1h-1zM20 26h1v1h-1zM22 26h3v1h-3zM26 26h1v1h-1zM28 26h2v1h-2zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h3v1h-3zM17 27h3v1h-3zM24 27h1v1h-1zM28 27h2v1h-2zM32 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM13 28h2v1h-2zM21 28h1v1h-1zM24 28h5v1h-5zM30 28h2v1h-2zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h5v1h-5zM19 29h2v1h-2zM24 29h1v1h-1zM27 29h3v1h-3zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM12 30h2v1h-2zM16 30h2v1h-2zM21 30h1v1h-1zM24 30h1v1h-1zM27 30h1v1h-1zM30 30h1v1h-1zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM14 31h1v1h-1zM16 31h1v1h-1zM22 31h1v1h-1zM24 31h1v1h-1zM26 31h1v1h-1zM28 31h2v1h-2zM31 31h1v1h-1zM4 32h7v1h-7zM12 32h3v1h-3zM17 32h1v1h-1zM20 32h1v1h-1zM22 32h3v1h-3zM26 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1z" fill="#000000"/></svg></div>
+        <div class="meta">
+          <span class="tag">线上 · 部署后生效</span>
+          <code class="url" data-copy="https://lcc1107.ltd/kudushu.json">https://lcc1107.ltd/kudushu.json</code>
+          <p class="desc">kudushu.json 已放进 public/，下次部署后这条永久有效（当前还是要 404）。</p>
+          <div class="acts">
+            <button class="copy" data-copy="https://lcc1107.ltd/kudushu.json">复制链接</button>
+            <a class="dl" href="kudushu-online.png" download>下载 PNG</a>
+          </div>
+        </div>
+      </section>
+
+  <h2>怎么用</h2>
+  <ol>
+    <li>手机扫码 → 浏览器打开这份 JSON（能看到一坨 <code>{"bookSourceName":"苦读书"...}</code> 就对了）。</li>
+    <li>复制地址栏那条链接。</li>
+    <li>源阅 →「书源管理」→「从网址导入」→ 粘贴 → 导入。</li>
+    <li>PNG 也可以直接发给别人 / 存相册，用系统扫码识别出同一条链接。</li>
+  </ol>
+
+  <div class="note">
+    <b>为什么不把 JSON 直接塞进二维码：</b>这份源码 minify 后 4506 字节（原始 4763 字节），
+    二维码单张上限 2953 字节（version 40 / 纠错 L），塞不进去。所以二维码只放直链。
+    重出图：<code>node book-sources/qr/make-qr.js &lt;局域网地址&gt; &lt;线上地址&gt;</code>
+  </div>
+</main>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(el){
+  el.addEventListener('click',function(){
+    var t=el.getAttribute('data-copy');
+    var done=function(){var old=el.textContent;el.textContent='已复制';setTimeout(function(){el.textContent=old},1200)};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,done)}
+    else{var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
+  });
+});
+</script>
+</body>
+</html>

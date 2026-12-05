@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="zh-CN" data-page-node-id="rjXKP0bmjwyXVJQFWXtGMp">
+<head data-page-node-id="Zwe2EtMzIAr9ev6ceaobD6">
+  <meta charset="UTF-8" data-page-node-id="Mfy2SSvMI6UsLlRT12RRHZ" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" data-page-node-id="ZtXMWnzjKHzaKtN5LoMxMY" />
+  <title>源阅</title>
+  <!-- 图标与「加到主屏」：位图由 scripts/gen-app-icons.js 从 public/icon.svg 生成，别手改 PNG -->
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#c75d36" />
+  <meta name="apple-mobile-web-app-title" content="源阅" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="stylesheet" href="styles.css?v=20261205b" data-page-node-id="uTJTORg7YnVJGsY3OuUwTL" />
+</head>
+<body data-page-node-id="hSW4GtDllfIMxUIg4WOZAn">
+  <div id="app" data-page-node-id="9lXASqM7AQX2UkAj5JCU9Z">
+    <header class="topbar" data-page-node-id="gRo8gVKWCOrXfNcgdNKtEn">
+      <!-- 品牌名 = 回门户首页。模块切换统一走门户卡片，顶栏**不再放模块按钮**：
+           窄屏实测（375/414px）3 个模块按钮会把小说页签挤到 67px、只剩 1 个完整页签，
+           而顶栏的横向空间是小说那 7 个页签的。门户本身就是模块入口，不需要第二套。 -->
+      <button class="brand" id="brand-home" title="返回首页" data-page-node-id="jXMVmkoCV5ZeSClJ0uA7k9">源阅</button>
+      <nav id="nav-books" class="module-nav" data-module="books" data-page-node-id="EAlsC1F5qXyHaQjdiEC5Af"><button data-page="reader" id="nav-reader" hidden data-page-node-id="navReader01">阅读</button><button data-page="shelf" class="active" data-page-node-id="dZRGY8V9AHmxjIBqcYHyVf">书架</button><button data-page="recent" id="nav-recent" data-page-node-id="navRecent01">最近</button><button data-page="search" data-page-node-id="navSearch01">搜索</button><button data-page="browse" data-page-node-id="T0vLhXY2dY1ieak4zohKRU">浏览</button><button data-page="sources" data-page-node-id="eXTdh9vjFBoiKJ3wLxTHDF">书源</button><button data-page="admin" data-page-node-id="adminNavBtn01">后台</button><button data-page="settings" data-page-node-id="pUZ27nKka81oRAFllwDkMO">设置</button></nav>
+      <a class="dl-entry" href="/app/" title="下载安卓版 App"><span class="wide">下载 App</span><span class="narrow">下载</span></a>
+      <button id="account-entry" class="account-entry" type="button" title="登录 / 注册">登录</button>
+    </header>
+    <div id="net-bar" class="net-bar" hidden role="status" aria-live="polite" data-page-node-id="netBar01"></div>
+    <main data-page-node-id="FgNLoF01HzTDDJ1OULHteM">
+      <!-- ═══ 门户首页 ══════════════════════════════════════════════════════
+           站点落地页：三个模块 = 三张卡片，点进去进入对应功能。
+           「回首页」＝点顶栏品牌名（js/shell.js 绑定），模块内不再各放一个返回按钮。
+           卡片是**静态 DOM** 而不是 JS 渲染：无 JS 时也能看见入口；统计数字由 js/portal.js
+           渐进填充，因此 shell.js 的「页→模块」推导与测试都不依赖运行期数据。 -->
+      <div id="mod-portal" class="module active" data-module="portal">
+        <section id="home" class="page active">
+          <div class="portal-hero">
+            <h1>源阅</h1>
+            <p>阅读、音乐与听书，一个入口</p>
+          </div>
+          <div class="portal-grid" id="portal-grid">
+            <button type="button" class="portal-card" data-module-go="books">
+              <span class="portal-icon" aria-hidden="true">书</span>
+              <span class="portal-body">
+                <strong>小说</strong>
+                <span>多书源阅读器 · 书架、搜索、分类浏览、离线下载</span>
+                <em id="portal-books-stat">正在读取书架…</em>
+              </span>
+            </button>
+            <button type="button" class="portal-card" data-module-go="music">
+              <span class="portal-icon" aria-hidden="true">乐</span>
+              <span class="portal-body">
+                <strong>音乐</strong>
+                <span>网易云音乐 · 搜索、歌单、我喜欢的、试听</span>
+                <em id="portal-music-stat">未登录平台</em>
+              </span>
+            </button>
+            <button type="button" class="portal-card" data-module-go="audio">
+              <span class="portal-icon" aria-hidden="true">听</span>
+              <span class="portal-body">
+                <strong>听书</strong>
+                <span>有声内容 · 与音乐共用同一个播放条</span>
+                <em id="portal-audio-stat">即将接入</em>
+              </span>
+            </button>
+          </div>
+          <div id="portal-recent" class="portal-recent" hidden>
+            <h2>继续阅读</h2>
+            <div id="portal-recent-list" class="portal-recent-list"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 小说模块容器：改造前就有的 9 个页面，id / class / DOM 结构一字未改，
+           只是被包进一层 .module。凡按 id、`.page`、data-page 取元素的地方全部照旧；
+           `showPage()` 由 js/shell.js 得知「目标页属于哪个模块」后自动切容器。 -->
+      <div id="mod-books" class="module" data-module="books">
+      <section id="shelf" class="page active" data-page-node-id="75i9l2hMF8czy5XEafN0bv">
+        <div class="section-head" data-page-node-id="H0LUUBj5WZ2QO63HtJsHVB"><div data-page-node-id="TCUywkQghnyXiBrEF6tCGo"><h1 data-page-node-id="g0g97g0DP34VEV8Wkfey4E">书架</h1></div><div class="shelf-actions" data-page-node-id="VwWdkHF5XPCx0QB8ympJZD"><span id="update-status" class="update-status" hidden data-page-node-id="H8EOXH6kFoetENGeLHRoxF"></span><input id="shelf-query" class="shelf-query" type="search" placeholder="搜书架…" aria-label="搜索书架" data-page-node-id="shelfQuery01" /><select id="shelf-sort" class="shelf-sort" aria-label="书架排序" title="书架排序" data-page-node-id="shelfSort01"><option value="recent">最近阅读</option><option value="progress">阅读进度</option><option value="title">书名</option></select><button id="check-updates" class="secondary" data-page-node-id="xsQHE5NcnSWQCC5Mv3CWw7">检查更新</button><button id="shelf-manage" class="secondary" data-page-node-id="shelfManageBtn01">批量管理</button><button id="add-book" class="primary" data-page-node-id="1urNwfBUPwtFc45zlH149r">+ 添加书籍</button></div></div>
+        <div id="shelf-bulkbar" class="shelf-bulkbar" hidden data-page-node-id="shelfBulkbar01"><span id="shelf-sel-count" data-page-node-id="shelfSelCount01">已选 0 本</span><button id="shelf-select-all" class="secondary" data-page-node-id="shelfSelectAll01">全选</button><button id="shelf-switch-source" class="secondary" title="用另一个书源替换当前这本书（需只选中 1 本）" data-page-node-id="shelfSwitchSrc01">换源</button><button id="shelf-delete-selected" class="secondary danger" data-page-node-id="shelfDelSel01">删除选中</button><button id="shelf-exit" class="secondary" data-page-node-id="shelfExit01">退出管理</button></div>
+        <div id="book-grid" class="book-grid" data-page-node-id="x9Mhbsz8hAZxOI6bBxquuH"></div>
+      </section>
+      <section id="recent" class="page" data-page-node-id="recentPage01">
+        <div class="section-head" data-page-node-id="recentHead01"><div data-page-node-id="recentHeadLeft01"><h1 data-page-node-id="recentTitle01">最近阅读</h1></div><div class="shelf-actions" data-page-node-id="recentActions01"><button id="recent-clear" class="secondary danger" data-page-node-id="recentClear01">清空记录</button></div></div>
+        <div id="recent-list" class="book-grid" data-page-node-id="recentList01"></div>
+      </section>
+      <section id="sources" class="page" data-page-node-id="MCz8EzCAdoF9U8KeOsUGsX">
+        <div class="section-head" data-page-node-id="Sn94gxmW7SFvvFkolwiCJR"><div data-page-node-id="aKfTySMfiUIPx8CdOu8EOk"><h1 data-page-node-id="JxR8z7jZliZdFcUNJX9NT0">书源管理</h1></div><div class="source-actions" data-page-node-id="Q8nID3ozGuZEj612gUYraL"><div id="source-sort-bar" class="sort-bar" role="group" aria-label="书源排序方式" data-page-node-id="sourceSortBar01"></div><button id="check-sources" class="secondary" data-page-node-id="kbpCNMRlTPN9twFCgY4QUh">校验书源</button><button id="import-source" class="secondary" data-page-node-id="eEuvvYxjAUyvYmAjMj0mQv">导入 JSON</button><button id="import-source-url" class="secondary" data-page-node-id="importSourceUrl01" title="书源 JSON 放在服务器或 CDN 上时：填地址即可导入">从网址导入</button><button id="export-source" class="secondary" data-page-node-id="fkI0YAzoOCwyjRj8qQ2nWy">导出 JSON</button><button id="add-source" class="primary" data-page-node-id="1315zfmB77XxmMbOFK63Ae">+ 添加书源</button></div></div>
+        <input id="source-file" type="file" accept="application/json,.json" hidden data-page-node-id="Ha2nREYQ4ozqrjB0D0FiJY" />
+        <p class="hint" data-page-node-id="OIPfd5GEU30F32YKo6PTrH">书源只存解析规则，不托管任何内容；使用时请遵守站点条款与版权规定。</p>
+        <p id="source-check-status" class="hint" hidden data-page-node-id="qqyzByjXLS55l8lEoISuZy"></p>
+        <div id="source-bulk" class="bulk-bar" hidden></div>
+        <div id="source-list" class="source-list" data-page-node-id="4Of2kz3cE4qM8CKJifvwik"></div>
+      </section>
+      <section id="search" class="page" data-page-node-id="searchPage01">
+        <div class="section-head search-head" data-page-node-id="searchHead01"><div data-page-node-id="searchHeadLeft01"><h1 data-page-node-id="searchTitle01">搜索</h1></div>
+        <div class="search-bar" data-page-node-id="searchBar01"><input id="search-input" type="search" placeholder="输入书名搜索…" data-page-node-id="AzPIrvVNxnlAPdMGalU09A" /><button id="search-btn" class="primary" data-page-node-id="HAEbzjtqLifIlCiX7fGdrQ">搜索</button><button id="search-src-btn" class="ghost" data-page-node-id="searchSrcBtn01" aria-expanded="false" aria-controls="search-src-panel" title="选择参与本次搜索的书源">书源：全部</button></div></div>
+        <div id="search-src-panel" class="src-panel" data-page-node-id="searchSrcPanel01" hidden></div>
+        <p id="search-status" class="hint" data-page-node-id="IuGGVAc450CLZD8rpeLG2H"></p>
+        <div id="search-results" class="search-results" data-page-node-id="ojvmbUMAGtDqtHdmKTAnWs"></div>
+      </section>
+      <section id="browse" class="page" data-page-node-id="browsePage01">
+        <div class="section-head" data-page-node-id="browseHead01"><div data-page-node-id="browseHeadLeft01"><h1 data-page-node-id="browseTitle01">浏览</h1></div></div>
+        <div class="browse-controls" data-page-node-id="browseControls01"><select id="browse-source" aria-label="选择书源" data-page-node-id="kHfx20rsBhVzQqXdpqZBAj"></select><button id="load-categories" class="secondary" data-page-node-id="NquwMQsgxhpcqNbscGiIVV">加载分类</button><select id="category-sort" class="sort-sel" aria-label="分类显示顺序" title="只影响显示顺序" data-page-node-id="categorySort01"><option value="default" data-page-node-id="csDefault01">分类默认顺序</option><option value="manual" data-page-node-id="csManual01">手动（逐个调整）</option><option value="name" data-page-node-id="csName01">分类 A→Z</option><option value="nameDesc" data-page-node-id="csNameDesc01">分类 Z→A</option></select><div class="view-switch" id="explore-view" role="group" aria-label="结果显示方式" data-page-node-id="exploreViewSwitch01"><button type="button" class="view-btn" data-view="grid" aria-pressed="true" title="网格显示（每页 9 本）" data-page-node-id="exploreViewGrid01">网格</button><button type="button" class="view-btn" data-view="list" aria-pressed="false" title="列表显示（每页 9 本）" data-page-node-id="exploreViewList01">列表</button></div></div>
+        <div id="category-list" class="category-list" data-page-node-id="nG8doJnwiSNk8buVEj3aJw"></div>
+        <p id="browse-status" class="hint" data-page-node-id="uegO2iLVplJ5HQ83mllqOg"></p>
+        <div id="browse-books" class="book-grid explore-grid" data-page-node-id="56XzWgJda5VSCG1dEcZ28q"></div>
+        <nav id="explore-pager" class="explore-pager" aria-label="分类结果分页" hidden data-page-node-id="explorePager01"></nav>
+      </section>
+      <section id="settings" class="page" data-page-node-id="x3MZUh63tHrOwFfLkaB4Hi">
+        <div class="section-head" data-page-node-id="qCEBwjyuSR8UFdQxwYhKzE"><div data-page-node-id="0I0GXrVS34JIS5L5KBIS7F"><h1 data-page-node-id="bn63yBMAIYdKB6kk922Htr">设置</h1></div></div>
+        <!-- 设置页＝一模块一卡片：卡片头（标题 + 右侧开关/说明）+ 卡片体。
+             账户卡的头部由 sync.js 渲染进 #account-card（登录/注册页签、已登录用户名都在那儿），
+             所以它不设静态卡头，靠 CSS 把注入的 .purify-head 对齐成同样的卡头。 -->
+        <div class="settings-grid">
+          <section class="settings-card" id="account-card-wrap" data-page-node-id="acctWrap01">
+            <div class="settings-card-body" id="account-card" data-page-node-id="acctCard01"></div>
+          </section>
+          <section class="settings-card" id="library-card" data-page-node-id="libCard01">
+            <div class="settings-card-head">
+              <h2 class="settings-card-title" data-page-node-id="libTitle01">书架备份</h2>
+              <span class="settings-card-note">不含离线正文</span>
+            </div>
+            <div class="settings-card-body">
+              <p class="hint" id="library-hint" data-page-node-id="libHint01">导出书架与阅读进度为一个 JSON 文件。换设备、清缓存前存一份，随时能导回来。</p>
+              <div class="settings-actions" data-page-node-id="libActions01"><button id="export-library" class="secondary" type="button" data-page-node-id="libExport01">导出书架</button><button id="import-library" class="secondary" type="button" data-page-node-id="libImport01">导入书架</button><input id="import-library-file" type="file" accept="application/json,.json" hidden data-page-node-id="libFile01" /></div>
+            </div>
+          </section>
+          <section class="settings-card settings-card-wide" id="prefs-card" data-page-node-id="prefsCard01">
+            <div class="settings-card-head">
+              <h2 class="settings-card-title">阅读偏好</h2>
+              <span class="settings-card-note">改动即时生效并自动保存</span>
+            </div>
+            <div class="settings-card-body">
+              <div class="settings-rows">
+                <div class="settings-row" data-page-node-id="ObBSIFjKoDev03flVeIGxi">
+                  <label class="settings-row-label" for="font-size">字体大小 <output id="font-size-out" data-page-node-id="Hgc8HOegnT4XH0DIGSFePj">19px</output></label>
+                  <input id="font-size" type="range" min="14" max="28" value="19" data-page-node-id="wcD0PG1EQjMCT2QUDelWJk" />
+                </div>
+                <div class="settings-row" data-page-node-id="FcmxTccm9xgr7KBWfHHWEv">
+                  <label class="settings-row-label" for="line-height">行距 <output id="line-height-out" data-page-node-id="YRjEMlA6DncEKxhcrA7ZmN">1.9</output></label>
+                  <input id="line-height" type="range" min="14" max="26" value="19" data-page-node-id="vuWv0MFHotNABIO44Zqae6" />
+                </div>
+                <div class="settings-row" data-page-node-id="qCkZpBl7unb0B5dqj65toM">
+                  <label class="settings-row-label" for="paragraph-spacing">段距 <output id="paragraph-spacing-out" data-page-node-id="6WBXDz1rwgRvnmNpXu1afF">1.35</output></label>
+                  <input id="paragraph-spacing" type="range" min="0.5" max="3" step="0.1" value="1.35" data-page-node-id="6KHKEld6t4mHVMTB3zUvDD" />
+                </div>
+                <div class="settings-row" data-page-node-id="readerFontLabel01">
+                  <label class="settings-row-label" for="reader-font">正文字体</label>
+                  <select id="reader-font" data-page-node-id="readerFontSelect01"><option value="" data-page-node-id="rfOptDefault01">默认（宋体衬线）</option><option value="sans" data-stack="-apple-system,BlinkMacSystemFont,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,&quot;Noto Sans SC&quot;,Roboto,Arial,sans-serif" data-page-node-id="rfOptSans01">黑体 / 无衬线</option><option value="song" data-stack="&quot;Songti SC&quot;,SimSun,&quot;Noto Serif SC&quot;,STSong,serif" data-page-node-id="rfOptSong01">宋体</option><option value="kai" data-stack="&quot;Kaiti SC&quot;,KaiTi,STKaiti,&quot;Noto Serif SC&quot;,serif" data-page-node-id="rfOptKai01">楷体</option><option value="fangsong" data-stack="FangSong,STFangsong,&quot;Songti SC&quot;,&quot;Noto Serif SC&quot;,serif" data-page-node-id="rfOptFs01">仿宋</option><option value="mono" data-stack="ui-monospace,Consolas,&quot;SF Mono&quot;,Menlo,monospace" data-page-node-id="rfOptMono01">等宽（代码风）</option></select>
+                </div>
+                <div class="settings-row" data-page-node-id="fGDjD1jISye3HbfZWvw6Gb">
+                  <label class="settings-row-label" for="theme">界面主题</label>
+                  <select id="theme" data-page-node-id="fb9NKgdChq6isiGw5zwzx6"><option value="paper" data-page-node-id="W8mPqub0w9b4isZxxgoLCF">纸张米白</option><option value="mint" data-page-node-id="zIe9fgprHnEo8jXlIE3064">浅薄荷</option><option value="night" data-page-node-id="3jXoMbmJfTWqhCdeN2GrzW">夜间深色</option><option value="oled" data-page-node-id="themeOled01">纯黑 OLED</option><option value="sepia" data-page-node-id="themeSepia01">羊皮纸</option><option value="green" data-page-node-id="themeGreen01">护眼绿</option></select>
+                </div>
+                <div class="settings-row settings-row-inline">
+                  <label class="settings-switch" for="t2s"><input id="t2s" type="checkbox" data-page-node-id="dO8k4PyJXGc8BOuIgUdspe" /><span>简繁转换</span></label>
+                  <span class="settings-row-hint">正文里的繁体字按简体显示</span>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" id="seamless-card" data-page-node-id="seamlessCard01">
+            <div class="settings-card-head">
+              <h2 class="settings-card-title" data-page-node-id="seamlessTitle01">无缝续读</h2>
+              <label class="settings-switch" data-page-node-id="seamlessSwitch01"><input id="seamless" type="checkbox" data-page-node-id="seamlessInput01" /><span>启用</span></label>
+            </div>
+            <div class="settings-card-body">
+              <p class="settings-card-desc" data-page-node-id="seamlessDesc01">读到底自动接下章。下一章已提前抓好，接上不用等，也不跳页；同时只留最近 4 章，读过的自动回收。关掉就回到一章一屏。</p>
+            </div>
+          </section>
+          <section class="settings-card" id="stats-card" data-page-node-id="statsCard01">
+            <div class="settings-card-head">
+              <h2 class="settings-card-title" data-page-node-id="statsTitle01">阅读统计</h2>
+            </div>
+            <div class="settings-card-body"><div id="stats-body" data-page-node-id="statsBody01"></div></div>
+          </section>
+          <section class="settings-card settings-card-wide" id="relay-card">
+            <div class="settings-card-head">
+              <h2 class="settings-card-title">抓取出口</h2>
+              <span class="settings-card-note">默认本机中继 · 服务器不参与</span>
+            </div>
+            <div class="settings-card-body">
+              <p class="hint">书源规则始终在你的浏览器里执行，但请求本身要有个出口。默认走<b>本机中继</b>，出口是你的宽带 IP，服务器完全不参与。选「服务器转发」会让每次抓取都记在服务器 IP 头上（源站能看到该 IP 的归属与请求频次），只在明确知道后果时才用。</p>
+              <div class="settings-rows">
+                <div class="settings-row">
+                  <label class="settings-row-label" for="relay-channel">出口</label>
+                  <select id="relay-channel">
+                    <option value="local">本机中继（推荐，出口 = 你的 IP）</option>
+                    <option value="server">服务器转发（会暴露服务器 IP）</option>
+                    <option value="direct">浏览器直连（多数站点会被跨域拦住）</option>
+                  </select>
+                </div>
+                <div class="settings-row">
+                  <label class="settings-row-label" for="relay-url">本机中继地址</label>
+                  <input id="relay-url" type="text" placeholder="http://127.0.0.1:7899" autocomplete="off" spellcheck="false" />
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button id="relay-test" class="secondary" type="button">测试连接</button>
+                <button id="relay-save" class="primary" type="button">保存并刷新</button>
+                <button id="relay-reset" class="secondary" type="button">恢复默认</button>
+              </div>
+              <p class="hint" id="relay-status"></p>
+              <p class="hint">中继没启动时抓取会直接失败并提示原因，不会偷偷切回服务器。启动方式：在项目目录运行 <code>node tools/local-relay.js</code>，或双击 <code>start-local.cmd</code>（同时起本地服务与中继）。</p>
+            </div>
+          </section>
+          <section class="settings-card settings-card-wide purify-card" id="purify-card" data-page-node-id="purifyCard01">
+            <div class="settings-card-head" data-page-node-id="purifyHead01">
+              <h2 class="settings-card-title" data-page-node-id="purifyTitle01">净化词</h2>
+              <label class="settings-switch" data-page-node-id="purifySwitch01"><input id="purify-enabled" type="checkbox" data-page-node-id="purifyEnabled01" /><span>启用净化</span></label>
+            </div>
+            <div class="settings-card-body">
+              <p class="settings-card-desc" data-page-node-id="purifyDesc01">按行过滤正文：命中就删掉整行，或只删掉那个词。章节名、目录、搜索结果不受影响。</p>
+              <form id="purify-add-form" class="purify-add" autocomplete="off" data-page-node-id="purifyAddForm01">
+                <input id="purify-input" type="text" placeholder="输入净化词，如：笔趣派" aria-label="净化词" data-page-node-id="purifyInput01" />
+                <select id="purify-match" aria-label="匹配方式" data-page-node-id="purifyMatch01"><option value="contains" data-page-node-id="purifyMatchContains">包含匹配</option><option value="exact" data-page-node-id="purifyMatchExact">精确匹配</option></select>
+                <select id="purify-scope" aria-label="过滤方式" data-page-node-id="purifyScope01"><option value="line" data-page-node-id="purifyScopeLine">移除整行</option><option value="word" data-page-node-id="purifyScopeWord">仅删该词</option></select>
+                <button class="primary" type="submit" data-page-node-id="purifyAddBtn01">添加</button>
+              </form>
+              <p id="purify-error" class="purify-error" hidden data-page-node-id="purifyError01"></p>
+              <div class="purify-bar" data-page-node-id="purifyBar01">
+                <span id="purify-count" class="purify-count" data-page-node-id="purifyCount01">还没有净化词</span>
+                <button id="purify-preset" class="secondary" type="button" data-page-node-id="purifyPreset01">导入常见净化词</button>
+                <button id="purify-clear" class="secondary danger" type="button" data-page-node-id="purifyClear01">清空全部</button>
+              </div>
+              <div id="purify-list" class="purify-list" data-page-node-id="purifyList01"></div>
+              <details class="purify-test" data-page-node-id="purifyTest01">
+                <summary data-page-node-id="purifyTestSummary01">试一下：贴一段正文，看哪几行会被删掉</summary>
+                <textarea id="purify-sample" rows="4" placeholder="每行一段示例文本…" data-page-node-id="purifySample01"></textarea>
+                <button id="purify-test-run" class="secondary" type="button" data-page-node-id="purifyTestRun01">测试</button>
+                <div id="purify-test-out" class="purify-test-out" data-page-node-id="purifyTestOut01"></div>
+              </details>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section id="admin" class="page" data-page-node-id="adminPage01"></section>
+      <section id="reader" class="page reader-page" data-page-node-id="MBjs5q8UqZfarQ3avSpm6Z">
+        <div class="reader-tools" id="rd-menu" data-page-node-id="wHgMJzAaQzAjvhdl2qBjvI"><button id="back-shelf" data-page-node-id="VHr8NezYVCFfEcyMnHN44j">← 返回</button><span class="reader-mid" data-page-node-id="readerTitleWrap01"><span id="reader-title" data-page-node-id="yUj7rZiD5m9XICs8EObRvy"></span><span id="reader-source" class="reader-source" hidden data-page-node-id="readerSourceLabel01"></span></span><button type="button" id="rd-menu-prev" title="上一章">← 上一章</button><button type="button" id="rd-menu-next" title="下一章">下一章 →</button><button id="add-to-shelf" hidden data-page-node-id="addToShelf01">加入书架</button><button id="download-book" hidden title="把这本书的全部章节抓下来存到本地，之后断网也能读">下载到本地</button><button id="open-source-page" hidden title="在源站点打开本章网页" data-page-node-id="S4zx7DA98hAHZbWil2X6GU">原网页 ↗</button><button id="reader-switch-source" hidden title="用另一个书源替换这本书（当前位置自动对齐）">换源</button><button id="reader-revert-source" hidden title="切回换源前的书源">切回</button><button id="reader-find" title="在本章里查找文字" data-page-node-id="readerFind01">查找</button></div><div id="rd-dock" class="rd-dock" role="toolbar" aria-label="阅读操作"><button type="button" id="open-reader-settings" title="阅读设置：主题 / 字号 / 行距" aria-label="阅读设置" data-page-node-id="openReaderSettings01">Aa</button><button type="button" id="open-toc" title="目录" aria-label="目录" data-page-node-id="6Vdca1ACkBqnjuczrsshqP">☰</button><button type="button" id="rd-dock-more" title="更多操作" aria-label="更多操作" aria-expanded="false">⋯</button></div>
+        <div id="find-bar" class="find-bar" hidden data-page-node-id="findBar01"><input id="find-input" type="search" placeholder="在本章查找…" aria-label="在本章查找" data-page-node-id="findInput01" /><span id="find-count" class="find-count" data-page-node-id="findCount01"></span><button id="find-prev" type="button" title="上一个" data-page-node-id="findPrev01">↑</button><button id="find-next" type="button" title="下一个" data-page-node-id="findNext01">↓</button><button id="find-close" type="button" title="关闭查找" data-page-node-id="findClose01">✕</button></div>
+        <div id="reader-settings" class="reader-settings" hidden role="group" aria-label="阅读设置" data-page-node-id="readerSettings01">
+          <div class="rs-head" data-page-node-id="rsHead01"><strong data-page-node-id="rsTitle01">阅读设置</strong><span class="rs-note" data-page-node-id="rsNote01">调整会自动保存</span><button id="close-reader-settings" type="button" title="关闭" data-page-node-id="rsClose01">✕</button></div>
+          <div class="rs-row" data-page-node-id="rsThemeRow01">
+            <span class="rs-label" data-page-node-id="rsThemeLabel01">主题</span>
+            <div class="rs-themes" id="rs-themes" role="group" aria-label="阅读主题" data-page-node-id="rsThemes01"></div>
+          </div>
+          <div class="rs-row" data-page-node-id="rsFontRow01">
+            <span class="rs-label" data-page-node-id="rsFontLabel01">字号</span>
+            <button class="rs-step" type="button" data-rs="font-dec" aria-label="减小字号" data-page-node-id="rsFontDec01">−</button>
+            <output id="rs-font-out" class="rs-out" data-page-node-id="rsFontOut01">19</output>
+            <button class="rs-step" type="button" data-rs="font-inc" aria-label="增大字号" data-page-node-id="rsFontInc01">+</button>
+          </div>
+          <div class="rs-row" data-page-node-id="rsFontFamilyRow01">
+            <span class="rs-label" data-page-node-id="rsFontFamilyLabel01">字体</span>
+            <select id="rs-font-family" class="rs-select" aria-label="正文字体" data-page-node-id="rsFontFamilySelect01"></select>
+          </div>
+          <div class="rs-row" data-page-node-id="rsLineRow01">
+            <span class="rs-label" data-page-node-id="rsLineLabel01">行距</span>
+            <button class="rs-step" type="button" data-rs="line-dec" aria-label="减小行距" data-page-node-id="rsLineDec01">−</button>
+            <output id="rs-line-out" class="rs-out" data-page-node-id="rsLineOut01">1.9</output>
+            <button class="rs-step" type="button" data-rs="line-inc" aria-label="增大行距" data-page-node-id="rsLineInc01">+</button>
+          </div>
+          <div class="rs-row" data-page-node-id="rsParaRow01">
+            <span class="rs-label" data-page-node-id="rsParaLabel01">段距</span>
+            <button class="rs-step" type="button" data-rs="para-dec" aria-label="减小段距" data-page-node-id="rsParaDec01">−</button>
+            <output id="rs-para-out" class="rs-out" data-page-node-id="rsParaOut01">1.35</output>
+            <button class="rs-step" type="button" data-rs="para-inc" aria-label="增大段距" data-page-node-id="rsParaInc01">+</button>
+          </div>
+        </div>
+        <aside id="toc-panel" hidden data-page-node-id="7s74JG0lKTBy7nUwopCmxc"><div class="toc-head" data-page-node-id="9YEsN5jcOdtlMlUahfhUlN"><input id="toc-search" type="search" placeholder="搜索章节…" data-page-node-id="7ukEU3i47RFWvB52JmMuQd" /><button id="toc-order" type="button" title="当前：正序（点一下改成倒序）" data-page-node-id="tocOrderB1">正序</button><button id="close-toc" title="关闭" data-page-node-id="pvsHkAkQ2kRXceE5GQfjMd">✕</button></div><div id="toc-list" class="toc-list" data-page-node-id="iPXDv6n6dVFBBajkqXPkOR"></div></aside>
+        <div id="video-stage" class="video-stage" hidden></div>
+        <article id="reading-content" data-page-node-id="eKftGxoC08etKmPToXzDzO"></article>
+        <div id="flow-tail" class="flow-tail" hidden data-page-node-id="flowTail01"></div>
+        <footer class="reader-footer" data-page-node-id="89Fx0fsnmN2Ow0E1tHmNvO"><div class="reader-progress-bar" id="chapter-progress-bar" aria-hidden="true" data-page-node-id="chapterProgressBar01"><span id="chapter-progress-fill"></span></div><button id="prev-chapter" data-page-node-id="0ksug9ucA1HDVFpZ15EVsm">← 上一章</button><span class="reader-mid" data-page-node-id="KOujkhkLhbG0nHHdmF9iIk"><span id="chapter-progress" data-page-node-id="8Iwnjq6Vxupi1w7OTwM8b6"></span><span id="prefetch-state" class="prefetch" hidden data-page-node-id="s8V3RRF4Zmbhg8Wf0pFd7k"></span></span><button id="next-chapter" data-page-node-id="uGLl4X1vX9rnCHtlVTkSEJ">下一章 →</button></footer>
+      </section>
+      <section id="book-detail" class="page" data-page-node-id="cU8b1cuPCMVMcPvt4ShvvB">
+        <button id="detail-back" class="small" data-page-node-id="hsljBwyI55xTk0UNxvf8LW">← 返回浏览</button>
+        <div id="detail-head" class="detail-head" data-page-node-id="AWcaYXm6HHyEx1inwbKw2E"></div><div id="detail-actions" class="detail-actions" hidden data-page-node-id="detailActions01"><button id="detail-read" class="primary" type="button" data-page-node-id="detailReadBtn01">开始阅读</button></div>
+        <p id="detail-status" class="hint" data-page-node-id="IYe2Z4vt1l4w6tltJFNuaC">正在加载目录…</p>
+        <div class="chapter-find" data-page-node-id="chapterFind01">
+          <input id="chapter-search" type="search" placeholder="在目录里找章节…" aria-label="搜索章节" data-page-node-id="chapterSearch01" />
+          <span id="chapter-search-count" class="chapter-find-count" data-page-node-id="chapterSearchCount01"></span>
+          <button id="chapter-search-clear" class="secondary" type="button" hidden data-page-node-id="chapterSearchClear01">清除</button>
+        </div>
+        <div id="chapter-list" class="chapter-list" data-page-node-id="03XQmuwVt6SfjUQyPh4cC6"></div><nav id="chapter-pager" class="explore-pager" aria-label="章节目录分页" hidden data-page-node-id="chapterPager01"></nav>
+      </section>
+      </div>
+
+      <!-- ═══ 音乐模块 ══════════════════════════════════════════════════════
+           与小说模块平行的一层 .module。页签用 data-page，复用 app.js 里那条
+           `closest('nav [data-page]')` 全局委托 —— 切页、模块自动切换、以及
+           「离开阅读页存进度」全都走原有链路，本模块**不另写一套路由**。
+           平台差异全在服务端 src/services/music/ 吸收，前端只认「统一歌曲形状」：
+             { id, name, artists, album, cover, duration, fee, playable, trial:{start,end}|null }
+           playable=false 表示取不到可播地址（下架/地区限制）；trial 非空表示仅片段可听。 -->
+      <div id="mod-music" class="module" data-module="music">
+        <nav class="module-nav module-nav-inline" data-module="music" aria-label="音乐页签">
+          <button data-page="m-search" class="active">搜索</button>
+          <button data-page="m-explore">推荐</button>
+          <button data-page="m-library">我的音乐</button>
+          <button data-page="m-account">平台账号</button>
+        </nav>
+
+        <section id="m-search" class="page active">
+          <div class="section-head">
+            <div><h1>音乐搜索</h1></div>
+            <div class="music-providers" id="m-search-providers" role="group" aria-label="音乐平台"></div>
+          </div>
+          <div class="music-search-bar">
+            <input id="m-search-input" type="search" placeholder="搜歌曲、歌手、歌单…" aria-label="搜索关键词" />
+            <button id="m-search-btn" class="primary" type="button">搜索</button>
+          </div>
+          <div class="music-tabs" id="m-search-tabs" role="group" aria-label="结果类型">
+            <button type="button" data-mtype="song" class="active">单曲</button>
+            <button type="button" data-mtype="playlist">歌单</button>
+            <button type="button" data-mtype="artist">歌手</button>
+          </div>
+          <p id="m-search-status" class="hint"></p>
+          <div id="m-search-results" class="music-results"></div>
+        </section>
+
+        <!-- 推荐歌单：不需要登录也能看（匿名给通用推荐，登录后是个性化结果）。
+             点卡片复用「搜索结果里的歌单」那条链路（data-playlist → 切到「我的音乐」看曲目），
+             不另写一套详情渲染。 -->
+        <section id="m-explore" class="page">
+          <div class="section-head">
+            <div><h1>推荐歌单</h1></div>
+            <button id="m-explore-refresh" class="secondary" type="button">换一批</button>
+          </div>
+          <p id="m-explore-status" class="hint"></p>
+          <div id="m-explore-list" class="music-results"></div>
+        </section>
+
+        <section id="m-library" class="page">
+          <div class="section-head">
+            <div><h1>我的音乐</h1></div>
+            <button id="m-library-refresh" class="secondary" type="button">刷新</button>
+          </div>
+          <div class="music-tabs" id="m-library-tabs" role="group" aria-label="我的音乐分类">
+            <button type="button" data-mlib="playlists" class="active">我的歌单</button>
+            <button type="button" data-mlib="likes">我喜欢的音乐</button>
+          </div>
+          <p id="m-library-status" class="hint"></p>
+          <div id="m-library-list" class="music-results"></div>
+        </section>
+
+        <section id="m-account" class="page">
+          <div class="section-head"><div><h1>平台账号</h1></div></div>
+          <p class="hint">音乐平台的登录态只保存在服务端并做加密存储，浏览器侧永远拿不到 Cookie。
+            源阅账号用于区分「谁的平台账号」，两者互不影响。</p>
+          <div id="m-account-list" class="music-accounts"></div>
+        </section>
+
+        <!-- 专辑页与歌曲详情页：**不在页签里**（页签只放三个一级页），
+             由列表点进去、靠「← 返回」回到来源页。两页都由 js/music/music-detail.js 渲染。
+             为什么不给它们加页签：歌词/评论都是「某一首歌的附属」，做成一级页签会让人
+             以为可以脱离歌曲单独进入（点进去会是空的）。 -->
+        <section id="m-album" class="page">
+          <button id="m-album-back" class="small" type="button">← 返回</button>
+          <div id="m-album-head" class="m-detail-head"></div>
+          <p id="m-album-status" class="hint"></p>
+          <div id="m-album-songs" class="music-results"></div>
+        </section>
+
+        <section id="m-song" class="page">
+          <button id="m-song-back" class="small" type="button">← 返回</button>
+          <div id="m-song-head" class="m-detail-head"></div>
+          <div class="music-tabs" id="m-comment-tabs" role="group" aria-label="评论排序">
+            <button type="button" data-csort="hot" class="active">热门评论</button>
+            <button type="button" data-csort="new">最新评论</button>
+          </div>
+          <p id="m-comment-status" class="hint"></p>
+          <div id="m-comment-list" class="m-comment-list"></div>
+          <button id="m-comment-more" class="secondary" type="button" hidden>加载更多评论</button>
+        </section>
+
+        <!-- 播放器页（Now Playing）：铺满整屏，上面是大封面 + 歌曲信息，下面是滚动歌词，
+             底部是自己的播放控制（上一首 / 播放暂停 / 进度 / 下一首）。
+             因此**打开时底部那条播放条要隐藏** —— 两套控制同时出现会让人不知道该按哪个。
+             DOM 在 #mod-music 内，只在音乐模块存在，不会遮挡小说阅读页。 -->
+        <div id="m-lyric" class="music-lyric" hidden>
+          <!-- 背景三层：① 模糊封面（色彩来源）② 极轻的颗粒 ③ 暗角（见 CSS 的 ::after）。
+               遮罩层用 var(--paper) + mask 做渐变透明度，而不是 rgba(255,255,255,.3) ——
+               后者在夜间主题下会把深底洗成灰白，歌词对比度直接掉。 -->
+          <div id="m-np-bg" class="m-np-bg" aria-hidden="true"></div>
+          <div class="m-np-grain" aria-hidden="true"></div>
+
+          <div class="m-lyric-head">
+            <button id="m-lyric-close" type="button" class="m-np-icon" aria-label="收起播放器" title="收起">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M6 9.5l6 6 6-6"/></svg>
+            </button>
+            <!-- 顶栏只留「正在播放」这个身份标记：歌名在封面下面已经有一次，
+                 在顶栏再重复一遍纯粹是噪音。 -->
+            <span id="m-lyric-title" class="m-np-eyebrow">正在播放</span>
+            <!-- 音质：胶囊文案＝当前偏好；平台降级时变红并在 title 里说明（见 music-quality.js）。 -->
+            <button id="m-np-quality" type="button" class="m-np-icon m-np-pill m-np-qpill" aria-haspopup="true" aria-expanded="false" title="音质">极高</button>
+            <button id="m-lyric-switch" type="button" class="m-np-icon m-np-pill" aria-label="切换封面与歌词" aria-pressed="false">歌词</button>
+          </div>
+
+          <!-- 音质菜单：条目由 music-quality.js 渲染（档位表只有一份，在 music-core.js）。 -->
+          <div id="m-q-menu" class="m-q-menu" hidden role="menu" aria-label="音质">
+            <div id="m-q-list" class="m-q-list"></div>
+            <p id="m-q-actual" class="m-q-actual"></p>
+          </div>
+
+          <!-- 舞台：圆形唱片（播放时旋转）+ 三圈声波（播放时向外扩散）。
+               点整块翻到歌词视图；再点歌词视图的空白处/按钮翻回封面。 -->
+          <div class="m-np-stage" id="m-np-stage">
+            <div class="m-np-disc">
+              <span class="m-np-ring"></span>
+              <span class="m-np-ring"></span>
+              <span class="m-np-ring"></span>
+              <div class="m-np-cover"><img id="m-np-cover-img" alt="" /></div>
+            </div>
+            <div class="m-np-meta">
+              <h2 id="m-np-name">—</h2>
+              <p id="m-np-sub"></p>
+            </div>
+          </div>
+
+          <div id="m-lyric-body" class="m-lyric-body"></div>
+
+          <div class="m-np-controls">
+            <!-- 提示位：音质降级 / 已是目标档位这类说明。
+                 🔴 播放器页打开时底部播放条整条 `display:none`（避免两套控制打架），
+                 而提示原本只写在播放条里 —— 于是**在播放器页切音质什么反馈都看不到**，
+                 用户会直接判定「切换不了」。所以这里必须有一份独立的位置。 -->
+            <p id="m-np-note" class="m-np-note" hidden></p>
+            <div class="m-np-progress">
+              <span id="m-np-cur">0:00</span>
+              <input id="m-np-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
+              <span id="m-np-dur">0:00</span>
+            </div>
+            <div class="m-np-btns">
+              <!-- 这里刻意**不再**挂 m-pb-btn：那条规则（.m-pb-btn{padding:6px 12px;border:1px solid…}）
+                   定义在 .m-np-skip 之后、特异性又相同，会把 border 与 padding 覆盖回去 ——
+                   表现就是「无边框图标」改完仍然是白底方框。 -->
+              <button id="m-np-prev" type="button" class="m-np-skip" aria-label="上一首" title="上一首">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M7 6h2.2v12H7zM19 6v12l-8.4-6z"/></svg>
+              </button>
+              <button id="m-np-toggle" type="button" class="m-np-play" aria-label="播放" title="播放">
+                <svg id="m-np-play-svg" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path id="m-np-play-icon" fill="currentColor" d="M8 5l12 7-12 7z"/></svg>
+              </button>
+              <button id="m-np-next" type="button" class="m-np-skip" aria-label="下一首" title="下一首">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M14.8 6H17v12h-2.2zM5 6v12l8.4-6z"/></svg>
+              </button>
+            </div>
+            <p class="m-lyric-hint">点封面看歌词 · 点任意一句可跳到那里</p>
+          </div>
+        </div>
+
+        <!-- 播放条：刻意放在模块容器内 ⇒ 只在音乐模块可见，不会遮挡小说阅读页底部
+             （阅读页底部有 #flow-tail 与 footer，覆盖上去会破坏「读到章末滚不动」的既有修复）。 -->
+        <div id="m-playbar" class="music-playbar" hidden>
+          <span id="m-pb-cover" class="m-pb-cover"></span>
+          <div class="m-pb-meta">
+            <strong id="m-pb-title"></strong>
+            <span id="m-pb-sub"></span>
+          </div>
+          <span id="m-pb-tag" class="m-pb-tag" hidden>试听</span>
+          <input id="m-pb-seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
+          <span id="m-pb-time" class="m-pb-time">0:00</span>
+          <button id="m-pb-lyric" type="button" class="m-pb-btn" aria-label="歌词" aria-pressed="false" title="显示歌词">词</button>
+          <button id="m-pb-toggle" type="button" class="m-pb-btn" aria-label="播放 / 暂停">播放</button>
+          <button id="m-pb-close" type="button" class="m-pb-btn" aria-label="关闭播放条">✕</button>
+          <!-- 播放状态的一句话说明：试听结束 / 无地址 / 加载失败都落在这里。
+               刻意不用 alert —— 试听结束是常态，弹窗会打断连续听歌。 -->
+          <p id="m-play-note" class="music-play-note" hidden></p>
+          <audio id="m-audio" preload="none"></audio>
+        </div>
+      </div>
+
+      <!-- ═══ 听书模块（P0 只有骨架，内容源接入在下一批）═════════════════
+           刻意不铺内容页：接口与平台未定，先占住模块位与页签，等音乐跑通、
+           需求定下来再接；提前堆 UI 会返工。 -->
+      <div id="mod-audio" class="module" data-module="audio">
+        <nav class="module-nav module-nav-inline" data-module="audio" aria-label="听书页签">
+          <button data-page="a-home" class="active">听书</button>
+        </nav>
+        <section id="a-home" class="page active">
+          <div class="section-head"><div><h1>听书</h1></div></div>
+          <p class="hint">模块骨架已就位。内容源与平台适配在下一批接入，播放能力将与音乐模块共用同一个播放条。</p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="account-dialog" class="account-dialog" aria-label="账号与同步">
+    <button id="account-dialog-close" class="account-dialog-close" type="button" title="关闭" aria-label="关闭">✕</button>
+    <div id="account-dialog-body"></div>
+  </dialog>
+  <dialog id="modal" data-page-node-id="CtJAPqK2NYy5qKTZiYI1OE"><form id="modal-form" data-page-node-id="eUlAmgCHDqj6nVCTW2nZHj"><div id="modal-body" data-page-node-id="mYzzHo9QvIgplFDxkTwQQs"></div><p id="modal-error" class="form-error" role="alert" data-page-node-id="ZsBPO5SW8GCvp46QBXmOmg"></p><menu data-page-node-id="BMcwYybO4XxU3BaA5hJ5cy"><button id="modal-cancel" type="button" data-page-node-id="H6fGAe5vpRnYYqwbVtIir1">取消</button><button id="modal-save" type="submit" class="primary" data-page-node-id="5sckpqvGEJBFxCa6UrYDiX">保存</button></menu></form></dialog>
+  <!-- 抓取出口：**默认本机中继，绝不经服务器**。
+       书源规则（解析 / @js / 模板）本来就在浏览器里跑，但 `fetch()` 需要一个出口。
+       经 /api/fetch 转发意味着源站看到的是服务器 IP —— 归属、频次、可被溯源全落在服务器头上。
+       所以默认值指向 tools/local-relay.js（127.0.0.1:7899），出口是本机宽带 IP。
+       只有用户显式把 yuanread.channel 设为 'server' 才回退 /api/fetch（设置页里写明后果）。
+       ⚠️ 不能写成 `location.protocol === 'http:'`：线上是 HTTPS 入口（http://lcc1107.ltd 会 308 跳 https），
+       那个写法会让 READER_PROXY 恒为空 → 所有抓取走裸 fetch → 跨域读不到响应，
+       搜索/分类/目录/正文全部拿不到数据，而页面本身看起来完全正常。 -->
+  <script>
+  window.READER_PROXY = (function () {
+    function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    if (!/^https?:$/.test(location.protocol)) return '';
+    var channel = ls('yuanread.channel');
+    if (channel === 'direct') return '';
+    if (channel === 'server') return '/api/fetch?url=';
+    /* 没显式选过时按页面地址决定默认出口（2026-12-05）：
+     * 中继跑在**提供服务的那台机器**的回环地址上，所以只有从回环打开页面时它才存在。
+     * 手机 / 别的电脑用局域网 IP 或线上域名打开时，`127.0.0.1:7899` 指的是**客户端自己**，
+     * 那里什么都没有 —— 默认指向中继等于每次抓取都失败，而用户看不出为什么。
+     * 这类客户端唯一可用的出口就是服务端转发（/api/fetch），所以默认改成它。
+     * 用户仍可在设置里显式选「本机中继」覆盖（比如把中继监听到局域网的那台机器上）。 */
+    var host = location.hostname;
+    var loopback = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+    if (!channel && !loopback) return '/api/fetch?url=';
+    var addr = 'http://127.0.0.1:7899';
+    try {
+      var saved = JSON.parse(ls('yuanread.relay') || 'null');
+      if (typeof saved === 'string' && /^https?:\/\//i.test(saved)) addr = saved;
+    } catch (e) { /* 存储坏了用默认地址，不影响启动 */ }
+    /* 顺序要紧：先剥掉用户可能自己粘进来的 `?url=`，再剥尾斜杠。
+     * 反过来做的话 `http://host:7899/?url=` 会先被当成「结尾不是斜杠」放过，
+     * 剥掉 ?url= 后留下 `http://host:7899/`，再拼一次就变成 `//?url=`。 */
+    return addr.replace(/\?url=$/, '').replace(/\/+$/, '') + '/?url=';
+  })();
+  </script>
+<script src="js/legado-index.js?v=20261019e"></script>
+<script src="js/engine-caps.js?v=20261019e"></script>
+<!-- 书源「声明的域名」判据：单文件、浏览器与 Node 共享（tests/qa-source-hosts-parity.js 与服务端对拍）。
+     必须在 parser-engine 之前装载：引擎的 SourceEngine.hostsOf 直接取用它。 -->
+<script src="js/source-hosts.js?v=20261019e"></script>
+<script src="js/parser-engine.js?v=20261204b"></script>
+<!-- Legado JS 沙箱（QuickJS-WASM，主线程同步）。只在**本机回环 origin** 启用；
+     vendor 产物按需动态 import（不进关键路径）。crypto-mini 是同步 md5/AES（App 域书源签名与正文解密）；
+     jsoup.js 是宿主侧的 Jsoup 子集。 -->
+<script src="js/legado-sandbox/crypto-mini.js?v=20261019e"></script>
+<script src="js/legado-sandbox/jsoup.js?v=20261019e"></script>
+<script src="js/legado-sandbox/bootstrap-source.js?v=20261019e"></script>
+<script src="js/legado-sandbox/engine-helpers.js?v=20261019e"></script>
+<script src="js/legado-sandbox/index.js?v=20261203d"></script>
+<script src="js/idb.js?v=20261019e"></script>
+<script src="js/t2s.js?v=20261019e"></script>
+<script src="js/admin-core.js?v=20261125b"></script>
+<script src="js/sync.js?v=20261126a"></script>
+<!-- 应用分层模块：依赖在前、装配层最后。
+     ⚠️ app.js 必须排在最后 —— 它在加载末尾同步调用 init()，排在它后面的脚本那一刻还不存在
+     （历史上 admin-ui.js 就因此被守卫静默跳过、后台功能永不生效）。
+     每个模块都是 IIFE + Object.defineProperty 的显式对外契约访问器，不再向全局泄漏内部符号。 -->
+<script src="js/core.js?v=20261203a"></script>
+<!-- 模块外壳：把「一维页列表」升级为「模块 → 页」两级。
+     必须排在 core.js 之后、app.js 之前 —— app.js 末尾的 init() 里的 bind() 会经全局委托
+     调到 showPage()，而 showPage() 要问 YRShell「这个页属于哪个模块」。 -->
+<script src="js/shell.js?v=20261019e"></script>
+<!-- 生成式封面：纯函数（书名 → 底色 + 短名），真值同时供 Kotlin 侧对拍。
+     必须排在 core.js 之后 —— 它的 blockHtml 用到 core.js 的 htmlEscape / attr
+     （书名与封面 URL 都来自站点，是不可信输入）。 -->
+<script src="js/coverart.js?v=20261019e"></script>
+<!-- 内容完整性守卫（限流壳）：纯函数 + 按域名的请求间距闸，被 net.js（退避重试）与
+     download.js（补抓预计耗时）使用。必须排在 net.js 之前。 -->
+<script src="js/content-guard.js?v=20261205a"></script>
+<script src="js/net.js?v=20261205a"></script>
+<script src="js/catalog.js?v=20261203n"></script>
+<script src="js/shelf.js?v=20261203k"></script>
+<script src="js/download.js?v=20261205a"></script>
+<script src="js/explore.js?v=20261203d"></script>
+<script src="js/sources-panel.js?v=20261203e"></script>
+<script src="js/search.js?v=20261126a"></script>
+<script src="js/video.js?v=20261019e"></script>
+<script src="js/flow.js?v=20261125b"></script>
+<script src="js/flow-prefetch.js?v=20261125b"></script>
+<script src="js/reader.js?v=20261125b"></script>
+<script src="js/app.js?v=20261203k"></script>
+<script src="js/relay-pref.js?v=20261203d"></script>
+<script src="js/reader-chrome.js?v=20261202b"></script>
+<!-- 门户首页：卡片骨架在 HTML 里（静态），这里只填统计数字与「继续阅读」。
+     排在 app.js 之后 —— 它要读 app.js 初始化出来的 state.books / state.recent。 -->
+<script src="js/portal.js?v=20261019e"></script>
+<!-- 音乐模块（2026-10-17）：排在 app.js 之后 —— 它自带 boot()，不参与小说模块的启动时序。
+     顺序即依赖：core（state/API）→ player（播放条）→ ui（三个页的渲染，末尾调 boot）。
+     qrcode 是 vendored 的 MIT 单文件库，只在「平台账号」页扫码时用到。 -->
+<!-- LRC 解析器：双端共享（浏览器挂 window.YRLyricParser，Node 里 module.exports），
+     由 tests/qa-music-lyric.js 离线钉死 —— 歌词错位是最难肉眼发现的一类缺陷。 -->
+<script src="js/music/lyric-parser.js?v=20261019e"></script>
+<script src="js/music/music-core.js?v=20261019e"></script>
+<script src="js/music/music-player.js?v=20261019e"></script>
+<script src="js/music/music-lyric.js?v=20261019e"></script>
+<!-- 音质切换：排在 music-lyric 之后 —— 它只读 state.current.url.level，不参与播放时序。 -->
+<script src="js/music/music-quality.js?v=20261019e"></script>
+<!-- 专辑页 + 歌曲详情（社区评论）：不在页签里，由列表点行进入。排在 ui 之前 ——
+     ui 只负责列表渲染，子页的委托在这里，两边靠不同的 data-* 属性分工（data-play vs data-detail-play）。 -->
+<script src="js/music/music-detail.js?v=20261019e"></script>
+<script src="js/music/music-ui.js?v=20261019e"></script>
+<script src="js/admin-ui.js?v=20261019e"></script>
+<!-- 非首屏 vendor 延迟加载（2026-10-31）。
+     动机：首屏原本要发 38 个 JS，其中 hls.min.js 一个就 415 KB、qrcode.js 56 KB，
+     国内经 Cloudflare 的链路上会把其余 36 个模块的带宽挤掉（实测 load 4~21 秒，波动极大）。
+     安全性依据（逐条查过，不是猜的）：
+       · video.js 是在**播放时**才读 window.Hls（第 172 行 if (window.Hls && ...)，有原生 HLS 与
+         「不支持」两条降级分支）；qrcode 只在点「QQ 扫码登录」时才用 ⇒ 两者都不是首屏依赖。
+       · Hls / QRCode 都**不在** tests/qa-app-modules.js 的 CONTRACT 名单里 ⇒ 不触碰对外契约。
+       · 本段**不新增任何页面全局**（匿名 IIFE），eslint.globals 不受影响。
+     时机：在 window load 之后注入 —— 放在 load 之前会让这两个大文件重新挤进关键路径，
+     反而把 load 拖回去（这正是要解决的问题）。
+-->
+<script>
+(function(){
+  var lazy = [
+    'js/vendor/hls.min.js?v=1.5.20',
+    'js/vendor/qrcode.js?v=20261019e'
+  ];
+  function inject(){
+    lazy.forEach(function(src){
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      /* 失败重试一次：这段跑在 load 之后，用户可能已经在点播放了，
+         静默失败会表现成「视频播放失败：不支持 HLS」，很难归因。 */
+      s.onerror = function(){ if(!s.dataset.retried){ s.dataset.retried='1'; var c=s.cloneNode(); c.src=src; document.body.appendChild(c); } };
+      document.body.appendChild(s);
+    });
+  }
+  if (document.readyState === 'complete') inject();
+  else window.addEventListener('load', inject, {once:true});
+})();
+</script>
+<!-- 抓取出口提示（2026-12-05）：装了扩展就静默；没装但本机中继在跑也静默；
+     两者都没有时必须说话 —— 否则页面只表现为「抓取失败」，用户看不出少了一个进程。
+     刻意不带 data-page：页面用 data-page 做换页委托，带上会被 showPage() 当成换页目标，
+     拿到不存在的页名会让所有 .page 失活、整屏空白（本仓库有过同类事故）。
+     这段是独立 IIFE，不新增页面全局，也不参与前端模块契约。 -->
+<script>
+(function(){
+  var RELAY_DEFAULT = 'http://127.0.0.1:7899';
+  var DISMISS_KEY = 'yuanread.egressHintDismissed';
+  var isExtPage = location.pathname.indexOf('/ext/') === 0;
+
+  function relayUrl(){
+    try {
+      var v = JSON.parse(localStorage.getItem('yuanread.relay') || 'null');
+      return (typeof v === 'string' && v) ? v : RELAY_DEFAULT;
+    } catch (e) { return RELAY_DEFAULT; }
+  }
+  function wasDismissed(){ try { return sessionStorage.getItem(DISMISS_KEY) === '1'; } catch (e) { return false; } }
+  function dismiss(){ try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (e) { /* 隐私模式 */ } }
+
+  /* 扩展：与 parser-engine 相同的 ping/pong 协议，800ms 内没应答就当没有。 */
+  function probeExt(ms){
+    return new Promise(function(resolve){
+      var id = 'h' + Math.random().toString(36).slice(2), done = false;
+      function fin(v){ if (done) return; done = true; window.removeEventListener('message', onMsg); resolve(v); }
+      function onMsg(e){
+        if (e.source !== window) return;
+        var d = e.data;
+        if (!d || d.__yuanread !== 1 || d.id !== id || d.type !== 'pong') return;
+        fin(true);
+      }
+      window.addEventListener('message', onMsg);
+      window.postMessage({ __yuanread: 1, type: 'ping', id: id }, '*');
+      setTimeout(function(){ fin(false); }, ms || 800);
+    });
+  }
+
+  /* 中继：只要能拿到任意 HTTP 响应就算活着（带一个空 url，它会在上游之前就返回 400，
+     不产生任何出站请求）。https 页面不探 —— 那里的 http://127.0.0.1 会被浏览器按
+     混合内容/本地网络访问拦掉，探了也是假阴性。 */
+  function probeRelay(ms){
+    if (location.protocol !== 'http:') return Promise.resolve(false);
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctrl) ctrl.abort(); }, ms || 1200);
+    return fetch(relayUrl() + '/?url=', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function(){ return true; })
+      .catch(function(){ return false; })
+      .then(function(v){ clearTimeout(timer); return v; });
+  }
+
+  function el(tag, css, html){
+    var n = document.createElement(tag);
+    n.style.cssText = css;
+    if (html) n.innerHTML = html;
+    return n;
+  }
+
+  function show(mode){
+    if (document.getElementById('egress-hint')) return;
+    var box = el('div', 'position:fixed;left:16px;bottom:16px;z-index:60;max-width:min(380px,calc(100vw - 32px));'
+      + 'background:#fffdf8;color:#28241e;border:1px solid #e8dfd0;border-radius:8px;padding:12px 14px;'
+      + 'font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;'
+      + 'box-shadow:0 4px 18px rgba(40,36,30,.12)');
+    box.id = 'egress-hint';
+
+    var title = mode === 'no-relay' ? '抓取还没有出口' : '抓取要走浏览器扩展';
+    var desc = mode === 'no-relay'
+      ? '现在没有任何一条通道能把书源页面取回来。双击项目里的 <b>scripts\\启动源阅.bat</b>（会同时起服务和本机中继），或者只起中继：'
+      : '当前是 https 页面，本机中继会被浏览器按「本地网络访问」拦掉，只能用扩展。';
+    var cmd = mode === 'no-relay' ? 'node tools/start-local.js' : '';
+
+    box.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start">'
+      + '<div style="flex:1"><b style="font-weight:600">' + title + '</b>'
+      + '<div style="color:#847d72;font-size:13px;margin-top:3px">' + desc + '</div>'
+      + (cmd ? '<div style="margin-top:8px;font:12px/1.5 ui-monospace,Consolas,monospace;background:#f1e9da;'
+          + 'border:1px solid #e8dfd0;border-radius:3px;padding:4px 6px;word-break:break-all">' + cmd + '</div>' : '')
+      + '<div style="margin-top:9px;display:flex;gap:14px;align-items:center">'
+      + (cmd ? '<button type="button" data-act="copy" style="border:0;background:transparent;color:#c75d36;'
+          + 'font-weight:600;cursor:pointer;padding:0;font-size:14px">复制命令</button>' : '')
+      + '<a href="/ext/" style="color:#c75d36;font-weight:600;text-decoration:none">装扩展 →</a>'
+      + '</div></div>'
+      + '<button type="button" data-act="close" aria-label="关闭" style="border:0;background:transparent;'
+      + 'color:#847d72;font-size:16px;line-height:1;cursor:pointer;padding:0 2px">×</button></div>';
+
+    box.addEventListener('click', function(ev){
+      var act = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-act');
+      if (act === 'close') { box.remove(); dismiss(); }
+      if (act === 'copy' && navigator.clipboard) {
+        navigator.clipboard.writeText(cmd).then(function(){
+          ev.target.textContent = '已复制';
+          setTimeout(function(){ ev.target.textContent = '复制命令'; }, 1500);
+        });
+      }
+    });
+    document.body.appendChild(box);
+  }
+
+  function run(){
+    if (window.__YREAD_EXT_READY === true) return;
+    /* 只在回环页面提示：手机 / 别的电脑用局域网 IP 或域名打开时，默认出口已经是
+     * `/api/fetch`（服务端转发），本机中继对它们本来就不存在 —— 在那里提示「起中继」
+     * 是错的建议，只会让人白折腾。回环页面才是「中继应该有、却没有」的那种故障。 */
+    var h = location.hostname;
+    var loopback = h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+    if (!loopback) return;
+    probeExt(800).then(function(hasExt){
+      if (hasExt) return;
+      return probeRelay(1200).then(function(hasRelay){
+        if (!hasRelay) show('no-relay');
+      });
+    });
+  }
+
+  if (isExtPage || wasDismissed()) return;
+  if (document.readyState === 'complete') setTimeout(run, 1200);
+  else window.addEventListener('load', function(){ setTimeout(run, 1200); }, { once: true });
+})();
+</script>
+</body>
+</html>

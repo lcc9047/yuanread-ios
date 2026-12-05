@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源阅 · 番茄接口测试台</title>
+<meta name="description" content="逐项验证番茄四类接口（搜索 / 书籍 / 章节 / 正文）：切换代理与直连两条通道，每步显示请求 URL、HTTP 状态、耗时、字节与原始响应，便于定位坏在哪一环。">
+<style>
+:root{--ink:#28241e;--muted:#847d72;--paper:#f8f4eb;--accent:#c75d36;--line:#e8dfd0;--card:#fffdf8;
+      --good:#3e9d5f;--warn:#c98a00;--bad:#c0392b;
+      --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);
+     font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.topbar{min-height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+        justify-content:space-between;padding:8px clamp(14px,4vw,36px);background:var(--card);position:sticky;top:0;z-index:3}
+.brand{font:bold 18px Georgia,serif;text-decoration:none;color:var(--ink)}
+.brand span{font:12px sans-serif;color:var(--accent);margin-left:7px;letter-spacing:1px}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;
+      background:var(--paper);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.chip b{color:var(--ink);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+main{max-width:1180px;margin:auto;padding:0 clamp(14px,4vw,36px) 70px}
+h1{font-size:clamp(22px,3.4vw,30px);margin:26px 0 4px;font-weight:600}
+h2{font-size:17px;margin:0;font-weight:600}
+h3{font-size:14px;margin:14px 0 6px;font-weight:600;color:var(--muted)}
+p{margin:0 0 10px}
+.sub{color:var(--muted);font-size:13px}
+.lead{color:#5f5850;max-width:78ch}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input[type=text],input[type=number]{border:1px solid var(--line);background:var(--card);border-radius:5px;padding:8px 10px;min-width:0}
+input[type=text]{width:min(320px,60vw)}
+input.num{width:120px}
+button{border:1px solid var(--accent);background:var(--card);color:var(--accent);border-radius:5px;padding:8px 16px;cursor:pointer;font-weight:600}
+button:hover{background:#f3ecdd}
+button.primary{background:var(--accent);color:#fff}
+button.primary:hover{background:#b4512d}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.mini{padding:3px 10px;font-size:12.5px;font-weight:400}
+.radios{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px}
+.radios label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.card{border:1px solid var(--line);background:var(--card);border-radius:8px;margin-top:18px;overflow:hidden}
+.card-head{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 14px;
+           border-bottom:1px solid var(--line);background:#fdfaf3;flex-wrap:wrap}
+.card-head .ttl{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card-body{padding:13px 14px}
+.badge{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--paper);white-space:nowrap}
+.badge.ok{color:#fff;background:var(--good);border-color:var(--good)}
+.badge.warn{color:#fff;background:var(--warn);border-color:var(--warn)}
+.badge.bad{color:#fff;background:var(--bad);border-color:var(--bad)}
+.badge.run{color:var(--accent);border-color:var(--accent)}
+.stat{margin-top:10px;border:1px dashed var(--line);border-radius:6px;padding:9px 11px;background:var(--paper);font-size:13px}
+.stat .u{font-family:var(--mono);font-size:12px;word-break:break-all;color:#5f5850}
+.stat .n{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted)}
+.stat .n b{color:var(--ink);font-weight:600}
+.stat .msg{margin-top:5px;color:var(--bad);word-break:break-word}
+.stat .msg.warn{color:var(--warn)}
+.grid{display:grid;gap:12px;margin-top:12px}
+.grid.books{grid-template-columns:repeat(auto-fill,minmax(184px,1fr))}
+.bcard{border:1px solid var(--line);border-radius:7px;background:#fff;overflow:hidden;cursor:pointer;transition:box-shadow .12s,transform .12s;text-align:left;padding:0}
+.bcard:hover{box-shadow:0 3px 12px rgba(0,0,0,.1);transform:translateY(-1px)}
+.bcard.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(199,93,54,.22)}
+.bcard .cov{width:100%;height:196px;object-fit:cover;background:#efe8db;display:block}
+.bcard .cov.ph{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+.bcard .tx{padding:8px 10px}
+.bcard .tn{font-weight:600;font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bcard .au{color:var(--muted);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+.detail img{width:112px;height:150px;object-fit:cover;border-radius:6px;background:#efe8db;border:1px solid var(--line)}
+.detail .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px;flex:1;min-width:260px;align-content:start}
+.detail .kv dt{color:var(--muted);white-space:nowrap}
+.detail .kv dd{margin:0;word-break:break-word}
+.intro{margin-top:8px;font-size:13.5px;color:#5f5850;white-space:pre-wrap;max-height:130px;overflow:auto}
+.chlist{margin-top:10px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.chlist ul{margin:0;padding:0;list-style:none;column-width:230px;column-gap:0}
+.chlist li{break-inside:avoid}
+.chlist button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;color:var(--ink);
+               padding:5px 11px;font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chlist button:hover{background:#f7f2e6}
+.chlist button.on{background:#f3e6dc;color:var(--accent);font-weight:600}
+.chlist .idx{color:var(--muted);font-family:var(--mono);font-size:11.5px;margin-right:6px}
+.reader{margin-top:10px;border:1px solid var(--line);border-radius:7px;background:#fff;padding:18px 22px;max-height:460px;overflow:auto}
+.reader h3{font-size:16px;color:var(--ink);margin:0 0 10px;font-weight:600}
+.reader p{margin:0 0 .62em;text-indent:2em;line-height:1.95;font-size:15.5px}
+.reader .byline{margin-top:14px;color:var(--muted);font-size:12.5px;text-indent:0}
+pre{font-family:var(--mono);font-size:12px;line-height:1.55;background:#f4efe4;border:1px solid var(--line);border-radius:5px;
+    padding:9px 11px;margin:8px 0 0;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+details{margin-top:9px}
+summary{cursor:pointer;color:var(--accent);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;border-top:0}
+td.mono,th.mono{font-family:var(--mono);font-size:11.5px;word-break:break-all}
+tr.st-ok td.s{color:var(--good)}tr.st-warn td.s{color:var(--warn)}tr.st-bad td.s{color:var(--bad)}
+.empty{color:var(--muted);font-size:13px;padding:12px 2px}
+footer{padding:22px 0 40px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/">源阅<span>番茄接口测试台</span></a>
+  <div class="chips">
+    <span class="chip"><i class="dot" id="dot-svc"></i>服务 <b id="tx-svc">检测中</b></span>
+    <span class="chip" id="chip-up">上游 <b id="tx-up">未探测</b></span>
+    <span class="chip" id="chip-mode">通道 <b id="tx-mode">代理</b></span>
+  </div>
+</header>
+
+<main>
+  <h1>番茄接口测试台</h1>
+  <p class="lead">
+    逐项验证四类功能：<b>搜索 → 书籍 → 章节 → 正文</b>。每个模块独立可跑，也可按顺序串联；
+    每步都会显示<b>请求 URL、HTTP 状态、耗时、响应字节、原始响应与错误</b> —— 哪一环坏了、坏在哪，一眼可见。
+  </p>
+  <p class="sub">本页<b>只读</b>：只发 GET，不写书源、不写阅读进度、不改任何数据。</p>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="ttl"><h2>通道配置</h2><span class="sub">两条通道，同一套四类功能</span></div>
+      <button id="btn-selftest">自检</button>
+    </div>
+    <div class="card-body">
+      <div class="radios">
+        <label><input type="radio" name="mode" value="proxy" checked> 代理通道 <span class="sub">/api/fanqie/*</span></label>
+        <label><input type="radio" name="mode" value="direct"> 直连官方 <span class="sub">fqnovel.com</span></label>
+      </div>
+      <div id="direct-cfg" hidden style="margin-top:12px">
+        <p class="sub">直连分两层：<b>搜索</b>打网页端 <code>search_book/v1</code>（<b>v0 是错版本号，恒 0 字节</b>）；
+          <b>书籍 / 正文</b>打 App 端 <code>fqnovel.com</code>，带 App 的必需查询参数（<code>device_platform</code> 是实测的开关）。<br>
+          本页是第三方源，两类直连都会失败，但<b>失败方式不同、含义也不同</b> —— 对照页脚矩阵读，别看错档位。</p>
+        <div class="row" style="margin-top:8px">
+          <label class="sub">iid</label><input type="text" class="num" id="d-iid" value="4192898622257961">
+          <label class="sub">device_id</label><input type="text" class="num" id="d-did" value="4192898622253865">
+          <label class="sub">aid</label><input type="text" class="num" id="d-aid" value="1967" style="width:80px">
+          <label class="sub">item_id</label><input type="text" class="num" id="d-item" value="7688564185684263486">
+        </div>
+      </div>
+      <div id="selftest" class="stat" hidden></div>
+      <p class="sub" style="margin-top:10px">接口契约：<b>搜索</b> <code>/api/fanqie/search?kw=</code> · <b>书籍+目录</b> <code>/api/fanqie/book/&lt;bookId&gt;</code> ·
+        <b>正文</b> <code>/api/fanqie/chapter/&lt;bookId&gt;/&lt;index&gt;</code> · <b>书单</b> <code>/api/fanqie/library/&lt;categoryId&gt;</code>（免 key）</p>
+    </div>
+  </section>
+
+  <section class="card" data-mod="1">
+    <div class="card-head">
+      <div class="ttl"><h2>① 搜索</h2><span class="sub">关键词 → 书目列表</span></div>
+      <span class="badge" id="bd-1">待运行</span>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <input type="text" id="in-kw" placeholder="搜索关键词，如：官场" value="官场">
+        <button class="primary" data-act="search">搜索</button>
+        <span class="sub">上限 60 字；代理通道付费计次，慎重复点</span>
+      </div>
+      <div class="stat" id="st-1" hidden></div>
+      <div class="grid books" id="out-1"></div>
+    </div>
+  </section>
+
+  <section class="card" data-mod="2">
+    <div class="card-head">
+      <div class="ttl"><h2>② 书籍列表与详情</h2><span class="sub">书单 / 搜索结果 → 详情</span></div>
+      <span class="badge" id="bd-2">待运行</span>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <select id="in-cat">
+          <option value="8">玄幻</option><option value="1">都市</option><option value="2">仙侠</option>
+          <option value="3">历史</option><option value="4">科幻</option><option value="5">游戏</option>
+          <option value="6">悬疑</option><option value="7">现代言情</option>
+        </select>
+        <button data-act="library">载入分类书单</button>
+        <span class="sub">或直接填 bookId</span>
+        <input type="text" id="in-bid" class="num" placeholder="bookId" style="width:220px">
+        <button data-act="book">查详情</button>
+      </div>
+      <div class="stat" id="st-2" hidden></div>
+      <div class="grid books" id="out-2"></div>
+      <div id="detail-2"></div>
+    </div>
+  </section>
+
+  <section class="card" data-mod="3">
+    <div class="card-head">
+      <div class="ttl"><h2>③ 章节列表与切换</h2><span class="sub">目录 → 选中章节</span></div>
+      <span class="badge" id="bd-3">待运行</span>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <input type="text" id="in-filter" placeholder="过滤章名…" style="width:200px">
+        <span class="sub" id="ch-count">共 0 章</span>
+        <span class="sub">跳到</span>
+        <input type="number" id="in-jump" class="num" min="1" style="width:90px" placeholder="序">
+        <button class="mini" data-act="jump">跳转</button>
+        <label class="sub"><input type="checkbox" id="in-comma"> 章节序号逗号分隔</label>
+      </div>
+      <p class="sub" style="margin-top:8px">目录需先在「② 书籍」里查过详情（目录随详情一起返回，同一本书复用缓存、不重复计费）。</p>
+      <div class="stat" id="st-3" hidden></div>
+      <div class="chlist" id="out-3" hidden></div>
+    </div>
+  </section>
+
+  <section class="card" data-mod="4">
+    <div class="card-head">
+      <div class="ttl"><h2>④ 正文渲染</h2><span class="sub">选中章节 → 正文</span></div>
+      <span class="badge" id="bd-4">待运行</span>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <button data-act="prev">← 上一章</button>
+        <span class="sub" id="cur-ch">未选中章节</span>
+        <button data-act="next">下一章 →</button>
+      </div>
+      <div class="stat" id="st-4" hidden></div>
+      <div class="reader" id="out-4"><p class="empty">在「③ 章节」里点一章，正文会渲染在这里。</p></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="ttl"><h2>请求日志</h2><span class="sub">按时间倒序 · 点行展开完整 URL 与 curl</span></div>
+      <button class="mini" data-act="clear-log">清空</button>
+    </div>
+    <div class="card-body">
+      <table>
+        <thead><tr><th style="width:64px">时间</th><th style="width:62px">通道</th><th>端点</th>
+          <th style="width:72px">状态</th><th style="width:66px">耗时</th><th style="width:76px">字节</th></tr></thead>
+        <tbody id="out-log"><tr><td colspan="6" class="empty">还没有请求。</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p><b>通道矩阵</b>（2026-09-24 实测，25+ 组对照）—— <b>0 字节不是「站点没数据」，是命中了下面某一档门禁</b>：</p>
+  <pre class="mono">网页端 fanqienovel.com                                 服务端 Node 直连
+  /api/author/book/category_list/v0/                    ✅ 零 header
+  /api/author/library/book_list/v0/                     ✅ 零 header
+  /api/book/info?bookId=                                ✅
+  /api/rank/list                                        ✅
+  /api/reader/directory/detail?bookId=                  ✅ 425 KB（全目录）
+  /reader/&lt;item_id&gt;  （HTML 内 __INITIAL_STATE__）        ✅ 免费书全章（PUA 字体混淆）
+  /api/author/search/search_book/v1                     ❌ 需「同源」
+  /api/reader/full?itemId=                              ❌ 需「同源」
+
+App 端 api5-normal-sinfonlineb.fqnovel.com             服务端 Node 直连
+  /reading/bookapi/directory/all_items/v                ❌ 恒 0 字节
+  /reading/reader/full/v                                ❌ 恒 0 字节
+  /reading/bookapi/search/page/v                        ❌ 恒 0 字节
+  ※ 已试 25 组：裸参 / MIN6 / 全参数 33 / App 原始头 / HTTP-1.1 与 2 / fqnovel.com
+    与 snssdk.com 双域名 —— <b>全部 0 字节</b>。⇒ App 接口的门禁在<b>客户端本身</b>，
+    只能由 App 本体（OkHttp）发出。
+
+「需同源」的含义：请求必须从 fanqienovel.com 自己的页面上下文发出。实测同一接口
+  页面内 fetch            ✅ 7315 B 真实结果（且<b>不签名也能过</b>）
+  浏览器顶层导航到该 URL    ❌ 0 字节
+  第三方源页面 fetch        ❌ 0 字节
+  Node + 浏览器全量 Cookie  ❌ 0 字节</pre>
+  <p class="sub">注：把 0 字节归因为「TLS/JA3 客户端可信度」是<b>错</b>的 —— 同一 Node 客户端对同一域名，
+    目录能拿 425 KB、搜索是 0 B，传输层不可能有这种分歧。真实门禁是<b>同源</b>（网页端）与
+    <b>App 客户端</b>（App 端），机制不同、解法也不同。</p>
+  <p>判定口径：<b>✅ 有数据</b> · <b>⚠️ 通但空</b>（有响应、解析出的条目为 0） · <b>❌ 失败</b>（非 2xx / 网络或 CORS 异常）。</p>
+  <p class="mono">自包含页面（无外部依赖）：改本文件后强刷即可，不涉及 <code>?v=</code> 资源串。</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+
+  var DIRECT_HOST = 'https://api5-normal-sinfonlineb.fqnovel.com';
+
+  var S = { bookId: '', bookTitle: '', chapters: [], cur: -1 };
+
+  /* ── 通道与 URL 构造 ───────────────────────────────────────── */
+  function mode() { return ($('input[name=mode]:checked') || {}).value || 'proxy'; }
+  function dev() {
+    return {
+      iid: $('#d-iid').value.trim(), did: $('#d-did').value.trim(),
+      aid: $('#d-aid').value.trim(), item: $('#d-item').value.trim()
+    };
+  }
+  function urlOf(kind, p) {
+    if (mode() === 'proxy') {
+      if (kind === 'search') return '/api/fanqie/search?kw=' + encodeURIComponent(p.kw);
+      if (kind === 'library') return '/api/fanqie/library/' + encodeURIComponent(p.cat);
+      if (kind === 'book') return '/api/fanqie/book/' + encodeURIComponent(p.id);
+      return '/api/fanqie/chapter/' + encodeURIComponent(p.id) + '/' + encodeURIComponent(p.idx);
+    }
+    var d = dev();
+    /* 直连分两类端点，别混：
+     *   ① 网页端 fanqienovel.com —— 搜索用 **v1**（v0 实测恒 0 字节，是错版本号）；
+     *   ② App 端 fqnovel.com —— book / chapter 两条探的就是它。
+     * 两者门禁不同：网页端部分接口零门禁可用，App 端服务端 100% 不可达（见页脚矩阵）。 */
+    if (kind === 'search') {
+      return 'https://fanqienovel.com/api/author/search/search_book/v1'
+        + '?filter=127%2C127%2C127%2C127&page_count=10&page_index=0&query_type=0'
+        + '&query_word=' + encodeURIComponent(p.kw);
+    }
+    if (kind === 'book') return DIRECT_HOST + '/reading/bookapi/directory/all_items/v?book_id=' + encodeURIComponent(p.id);
+    return DIRECT_HOST + '/reading/reader/full/v?item_id=' + encodeURIComponent(d.item || p.itemId || '')
+      + '&book_id=' + encodeURIComponent(p.id) + '&iid=' + encodeURIComponent(d.iid)
+      + '&device_id=' + encodeURIComponent(d.did) + '&aid=' + encodeURIComponent(d.aid) + '&device_platform=android';
+  }
+
+  /* ── 请求 + 计时 + 日志 ────────────────────────────────────── */
+  var logs = [];
+  function renderLogs() {
+    var tb = $('#out-log');
+    if (!logs.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">还没有请求。</td></tr>'; return; }
+    tb.innerHTML = logs.map(function (L, i) {
+      var cls = L.status >= 200 && L.status < 300 ? (L.empty ? 'st-warn' : 'st-ok') : 'st-bad';
+      var st = L.status ? L.status : '网络层';
+      return '<tr class="' + cls + '"><td class="mono">' + L.time + '</td><td>' + esc(L.mode) + '</td>'
+        + '<td class="mono">' + esc(L.label) + '<details><summary>URL / curl</summary>'
+        + '<div class="mono" style="margin-top:6px">' + esc(L.url) + '</div>'
+        + '<pre>curl -s "' + esc(L.url) + '"</pre></details>'
+        + (L.msg ? '<div class="sub" style="color:var(--bad)">' + esc(L.msg) + '</div>' : '') + '</td>'
+        + '<td class="s mono">' + esc(String(st)) + '</td><td class="mono">' + L.ms + 'ms</td>'
+        + '<td class="mono">' + fmtBytes(L.bytes) + '</td></tr>';
+    }).join('');
+  }
+  function fmtBytes(n) {
+    if (!n) return '0';
+    return n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB';
+  }
+  function addLog(o) {
+    var t = new Date();
+    var pad = function (x) { return String(x).padStart(2, '0'); };
+    logs.unshift(Object.assign({
+      time: pad(t.getHours()) + ':' + pad(t.getMinutes()) + ':' + pad(t.getSeconds())
+    }, o));
+    if (logs.length > 200) logs.pop();
+    renderLogs();
+  }
+
+  /* 统一请求：返回 { status, text, ms, url, bytes, empty, err } —— 永不抛 */
+  function req(label, url) {
+    var t0 = performance.now();
+    return fetch(url, { method: 'GET', redirect: 'follow', cache: 'no-store' })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          var ms = Math.round(performance.now() - t0);
+          var out = { status: r.status, ok: r.ok, text: text, ms: ms, url: url, bytes: text.length, empty: false };
+          addLog({ label: label, url: url, mode: mode(), status: r.status, ms: ms, bytes: text.length, empty: false });
+          return out;
+        });
+      })
+      .catch(function (e) {
+        var ms = Math.round(performance.now() - t0);
+        addLog({ label: label, url: url, mode: mode(), status: 0, ms: ms, bytes: 0, msg: e.message });
+        return { status: 0, ok: false, text: '', ms: ms, url: url, bytes: 0, err: e };
+      });
+  }
+
+  /* ── 状态条 / 徽标 ─────────────────────────────────────────── */
+  /* 2xx + 0 字节极易误读成「站点没有这本书」。2026-09-24 二次实测把它落到**具体门禁**：
+   * 原先写的「客户端可信度（TLS/JA3）」已被证伪 —— 同一个 Node 客户端对同一个
+   * fanqienovel.com，既拿得到目录（425KB）、也拿不到搜索（0B），传输层不可能有这种分歧。
+   * 实际是**逐接口三档门禁**（见页脚矩阵），命中哪一档决定 0 字节该怎么解释。 */
+  function emptyDiag(o) {
+    if (o.msg || !(o.status >= 200 && o.status < 300) || o.bytes !== 0) { return o; }
+    return Object.assign({}, o, {
+      warn: true,
+      msg: '响应为空（0 字节）—— 上游放行了请求但拒绝返回数据，属**逐接口门禁**，不是站点没有这本书。'
+        + '本页是第三方源（127.0.0.1），直连必然撞「需同源」或「需 App 客户端」两档；对照页脚矩阵看是哪一档。',
+    });
+  }
+  function setStat(n, o) {
+    var el = $('#st-' + n);
+    if (!o) { el.hidden = true; return; }
+    o = emptyDiag(o);
+    el.hidden = false;
+    el.innerHTML = '<div class="u">' + esc(o.url) + '</div><div class="n">'
+      + '<span>HTTP <b>' + esc(String(o.status || '网络层')) + '</b></span>'
+      + '<span>耗时 <b>' + o.ms + 'ms</b></span>'
+      + '<span>字节 <b>' + fmtBytes(o.bytes) + '</b></span>'
+      + (o.note ? '<span>' + esc(o.note) + '</span>' : '')
+      + '</div>'
+      + (o.msg ? '<div class="msg' + (o.warn ? ' warn' : '') + '">' + esc(o.msg) + '</div>' : '');
+  }
+  function setBadge(n, kind, text) {
+    var el = $('#bd-' + n);
+    el.className = 'badge' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+  }
+  function raw(title, text) {
+    return '<details><summary>' + esc(title) + '</summary><pre>' + esc(text.slice(0, 4000)) + '</pre></details>';
+  }
+
+  /* ── 解析（代理通道有稳定契约；直连通道尽力而为）──────────── */
+  function pickBooks(json) {
+    if (!json) return null;
+    if (Array.isArray(json.books)) return json.books;
+    var d = json.data || {};
+    if (Array.isArray(d.book_list)) return d.book_list;
+    if (Array.isArray(d.search_book_data_list)) return d.search_book_data_list; // 网页端 v1 搜索
+    if (Array.isArray(json.data)) return json.data;
+    return null;
+  }
+
+  /* ── 卡片渲染 ─────────────────────────────────────────────── */
+  function bookCards(books) {
+    return books.map(function (b) {
+      var id = b.id || b.book_id || '';
+      var cover = b.cover || b.thumb || b.thumb_url || '';
+      var title = b.title || b.book_name || '(无书名)';
+      var author = b.author || '';
+      var img = cover
+        ? '<img class="cov" src="' + esc(cover) + '" alt="" loading="lazy" onerror="this.className=\'cov ph\';this.removeAttribute(\'src\');this.textContent=\'封面加载失败\'">'
+        : '<div class="cov ph">无封面</div>';
+      return '<button class="bcard" data-act="pick" data-id="' + esc(String(id)) + '">' + img
+        + '<div class="tx"><div class="tn">' + esc(title) + '</div><div class="au">' + esc(author)
+        + (b.kind ? ' · ' + esc(b.kind) : '') + '</div></div></button>';
+    }).join('');
+  }
+
+  /* ── ① 搜索 ───────────────────────────────────────────────── */
+  function runSearch() {
+    var kw = $('#in-kw').value.trim();
+    if (!kw) { return; }
+    setBadge(1, 'run', '运行中');
+    req('① 搜索 · ' + kw, urlOf('search', { kw: kw })).then(function (r) {
+      var json = null;
+      try { json = JSON.parse(r.text); } catch (e) { /* 非 JSON */ }
+      var books = pickBooks(json);
+      var isErr = json && json.error;
+      setStat(1, {
+        url: r.url, status: r.status, ms: r.ms, bytes: r.bytes,
+        note: books ? '解析出 ' + books.length + ' 条' : '未解析出书目',
+        msg: isErr ? (json.error + (json.hint ? ' —— ' + json.hint : '') + (json.detail ? ' —— ' + json.detail : ''))
+          : (r.err ? ('请求失败：' + r.err.message + '（直连模式下通常是 CORS 或网关拦截）') : ''),
+        warn: false
+      });
+      $('#st-1').insertAdjacentHTML('beforeend', raw('原始响应', r.text));
+      if (books && books.length) {
+        $('#out-1').innerHTML = bookCards(books);
+        $('#out-2').innerHTML = bookCards(books);
+        setBadge(1, 'ok', books.length + ' 条');
+        setBadge(2, 'ok', '已载入 ' + books.length + ' 条书目');
+      } else {
+        $('#out-1').innerHTML = '';
+        setBadge(1, isErr || r.err ? 'bad' : 'warn', isErr || r.err ? '失败' : '0 条');
+      }
+    });
+  }
+
+  /* ── ② 书籍 ───────────────────────────────────────────────── */
+  function runLibrary() {
+    var cat = $('#in-cat').value;
+    setBadge(2, 'run', '运行中');
+    req('② 分类书单 · cat=' + cat, urlOf('library', { cat: cat })).then(function (r) {
+      var json = null;
+      try { json = JSON.parse(r.text); } catch (e) { }
+      var books = pickBooks(json);
+      var isErr = json && json.error;
+      setStat(2, {
+        url: r.url, status: r.status, ms: r.ms, bytes: r.bytes,
+        note: books ? '解析出 ' + books.length + ' 条' : '未解析出书目',
+        msg: isErr ? (json.error + (json.detail ? ' —— ' + json.detail : '')) : (r.err ? '请求失败：' + r.err.message : '')
+      });
+      $('#st-2').insertAdjacentHTML('beforeend', raw('原始响应', r.text));
+      $('#detail-2').innerHTML = '';
+      if (books && books.length) {
+        $('#out-2').innerHTML = bookCards(books);
+        setBadge(2, 'ok', books.length + ' 条');
+      } else {
+        $('#out-2').innerHTML = '';
+        setBadge(2, isErr || r.err ? 'bad' : 'warn', isErr || r.err ? '失败' : '0 条');
+      }
+    });
+  }
+
+  function runBook(id) {
+    if (!id) { return; }
+    S.bookId = id;
+    $('#in-bid').value = id;
+    setBadge(2, 'run', '运行中');
+    req('② 书籍详情 · ' + id, urlOf('book', { id: id })).then(function (r) {
+      var json = null;
+      try { json = JSON.parse(r.text); } catch (e) { }
+      var isErr = json && json.error;
+      var chs = json && Array.isArray(json.chapters) ? json.chapters : null;
+      setStat(2, {
+        url: r.url, status: r.status, ms: r.ms, bytes: r.bytes,
+        note: chs ? '目录 ' + chs.length + ' 章' : '未解析出目录',
+        msg: isErr ? (json.error + (json.detail ? ' —— ' + json.detail : '')) : (r.err ? '请求失败：' + r.err.message : '')
+      });
+      var box = $('#st-2');
+      box.insertAdjacentHTML('beforeend', raw('原始响应', r.text));
+      if (json && !isErr) {
+        S.bookTitle = json.title || '';
+        S.chapters = chs || [];
+        var cover = json.cover
+          ? '<img src="' + esc(json.cover) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+          : '<div style="width:112px;height:150px;background:#efe8db;border-radius:6px;border:1px solid var(--line)"></div>';
+        $('#detail-2').innerHTML = '<div class="detail">' + cover + '<dl class="kv">'
+          + '<dt>书名</dt><dd>' + esc(json.title || '—') + '</dd>'
+          + '<dt>作者</dt><dd>' + esc(json.author || '—') + '</dd>'
+          + '<dt>bookId</dt><dd class="mono">' + esc(json.bookId || id) + '</dd>'
+          + '<dt>篇幅</dt><dd>' + esc(json.kind || '—') + '</dd>'
+          + '<dt>章节数</dt><dd>' + (chs ? chs.length : '—') + '</dd>'
+          + '</dl></div>'
+          + (json.intro ? '<div class="intro">' + esc(json.intro) + '</div>' : '');
+        renderChapters();
+        setBadge(2, 'ok', '详情 OK');
+      } else {
+        $('#detail-2').innerHTML = '';
+        S.chapters = [];
+        renderChapters();
+        setBadge(2, isErr || r.err ? 'bad' : 'warn', isErr || r.err ? '失败' : '无详情');
+      }
+    });
+  }
+
+  /* ── ③ 章节 ───────────────────────────────────────────────── */
+  function renderChapters() {
+    var list = S.chapters.filter(function (c) {
+      var f = $('#in-filter').value.trim();
+      return !f || String(c.title || '').indexOf(f) >= 0;
+    });
+    $('#ch-count').textContent = '共 ' + S.chapters.length + ' 章'
+      + (list.length !== S.chapters.length ? '（过滤后 ' + list.length + '）' : '');
+    if (!S.chapters.length) {
+      $('#out-3').hidden = true;
+      setBadge(3, '', '待运行');
+      return;
+    }
+    var sep = $('#in-comma').checked;
+    $('#out-3').hidden = false;
+    $('#out-3').innerHTML = '<ul>' + list.map(function (c) {
+      return '<li><button data-act="read" data-idx="' + esc(String(c.index)) + '"'
+        + (Number(c.index) === S.cur ? ' class="on"' : '') + '>'
+        + '<span class="idx">' + esc(sep ? String(c.index).split('').join(',') : String(c.index)) + '</span>'
+        + esc(c.title || ('第' + c.index + '章')) + '</button></li>';
+    }).join('') + '</ul>';
+    setBadge(3, 'ok', list.length + ' 章');
+  }
+
+  /* ── ④ 正文 ───────────────────────────────────────────────── */
+  function runChapter(idx) {
+    if (!S.bookId || idx == null) { return; }
+    S.cur = Number(idx);
+    $('#cur-ch').textContent = '第 ' + idx + ' 章' + (S.bookTitle ? ' · ' + S.bookTitle : '');
+    renderChapters();
+    setBadge(4, 'run', '运行中');
+    $('#out-4').innerHTML = '<p class="empty">加载中…</p>';
+    req('④ 正文 · ' + S.bookId + ' / ' + idx, urlOf('chapter', { id: S.bookId, idx: idx })).then(function (r) {
+      var doc = new DOMParser().parseFromString(r.text, 'text/html');
+      var h1 = doc.querySelector('h1');
+      var body = doc.getElementById('content');
+      var meta = doc.querySelector('.fanqie-meta');
+      var textLen = body ? (body.textContent || '').length : 0;
+      var isErr = r.status >= 400 || r.err;
+      setStat(4, {
+        url: r.url, status: r.status, ms: r.ms, bytes: r.bytes,
+        note: body ? '正文 ' + textLen + ' 字' : '未解析出 #content',
+        msg: isErr ? (r.err ? '请求失败：' + r.err.message : r.text.slice(0, 220)) : ''
+      });
+      if (isErr || !body) {
+        $('#out-4').innerHTML = '<p class="empty">' + (r.err ? '请求失败：' + esc(r.err.message) : '未取到正文（响应里没有 #content 节点）') + '</p>';
+        $('#st-4').insertAdjacentHTML('beforeend', raw('原始响应', r.text));
+        setBadge(4, 'bad', '失败');
+        return;
+      }
+      $('#out-4').innerHTML = '<h3>' + esc(h1 ? h1.textContent : ('第' + idx + '章')) + '</h3>'
+        + body.innerHTML
+        + (meta ? '<p class="byline">' + esc(meta.textContent) + '</p>' : '');
+      $('#st-4').insertAdjacentHTML('beforeend', raw('原始响应（HTML）', r.text));
+      setBadge(4, body.children.length ? 'ok' : 'warn', body.children.length ? (textLen + ' 字') : '段落 0');
+    });
+  }
+  function step(d) {
+    if (!S.chapters.length) { return; }
+    var want = S.cur + d;
+    var hit = S.chapters.filter(function (c) { return Number(c.index) === want; })[0];
+    if (!hit) { return; }
+    runChapter(hit.index);
+    var btn = $('#out-3 button[data-idx="' + esc(String(hit.index)) + '"]');
+    if (btn) { btn.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  /* ── 自检 ─────────────────────────────────────────────────── */
+  function selftest() {
+    var box = $('#selftest');
+    box.hidden = false;
+    box.innerHTML = '<div class="n">探测中…</div>';
+    var t0 = performance.now();
+    fetch('/health', { cache: 'no-store' }).then(function (r) {
+      return r.text().then(function (t) {
+        var ms = Math.round(performance.now() - t0);
+        $('#dot-svc').className = 'dot ' + (r.ok ? 'ok' : 'bad');
+        $('#tx-svc').textContent = r.ok ? ('正常 ' + ms + 'ms') : ('HTTP ' + r.status);
+        box.innerHTML = '<div class="u">GET /health</div><div class="n"><span>HTTP <b>' + r.status
+          + '</b></span><span>耗时 <b>' + ms + 'ms</b></span></div>';
+        return fetch('/api/fanqie/library/8', { cache: 'no-store' });
+      });
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var json = null;
+        try { json = JSON.parse(t); } catch (e) { }
+        var n = json && Array.isArray(json.books) ? json.books.length : 0;
+        $('#tx-up').textContent = n ? ('书库可用 ' + n + ' 条') : (json && json.error ? json.error : '异常');
+        $('#chip-up').querySelector('.dot') || $('#chip-up').insertAdjacentHTML('afterbegin', '<i class="dot"></i>');
+        $('#chip-up').querySelector('.dot').className = 'dot ' + (n ? 'ok' : 'bad');
+        box.insertAdjacentHTML('beforeend',
+          '<div class="u" style="margin-top:8px">GET /api/fanqie/library/8（免 key 上游）</div>'
+          + '<div class="n"><span>HTTP <b>' + r.status + '</b></span><span>书目 <b>' + n + '</b></span></div>'
+          + (json && json.error ? '<div class="msg">' + esc(json.error) + '</div>'
+            : '<div class="sub" style="margin-top:4px">搜索 / 详情 / 正文三条需服务端配 <code>FANQIE_OIAPI_KEY</code>；未配时它们会回 503 并说明如何开启。</div>'));
+      });
+    }).catch(function (e) {
+      $('#dot-svc').className = 'dot bad';
+      $('#tx-svc').textContent = '不可达';
+      box.innerHTML = '<div class="msg">自检失败：' + esc(e.message) + '</div>';
+    });
+  }
+
+  /* ── 事件委托（不写内联 onclick：避免属性引号截断）────────── */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) { return; }
+    var act = b.dataset.act;
+    if (act === 'search') { runSearch(); }
+    else if (act === 'library') { runLibrary(); }
+    else if (act === 'book') { runBook($('#in-bid').value.trim() || S.bookId); }
+    else if (act === 'pick') { runBook(b.dataset.id); window.scrollTo({ top: $('#in-bid').getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }
+    else if (act === 'read') { runChapter(b.dataset.idx); }
+    else if (act === 'prev') { step(-1); }
+    else if (act === 'next') { step(1); }
+    else if (act === 'jump') {
+      var v = Number($('#in-jump').value);
+      if (Number.isInteger(v)) { runChapter(v); }
+    }
+    else if (act === 'clear-log') { logs = []; renderLogs(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'in-kw') { runSearch(); }
+    if (e.key === 'Enter' && e.target.id === 'in-bid') { runBook(e.target.value.trim()); }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'in-filter' || e.target.id === 'in-comma') { renderChapters(); }
+  });
+  $$('input[name=mode]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      $('#direct-cfg').hidden = mode() !== 'direct';
+      $('#tx-mode').textContent = mode() === 'direct' ? '直连官方' : '代理';
+    });
+  });
+
+  selftest();
+})();
+</script>
+</body>
+</html>

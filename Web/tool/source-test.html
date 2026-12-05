@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源阅 · 书源测试工具</title>
+<meta name="description" content="逐步验证一条书源是否可用：搜索 → 详情 → 目录 → 正文，每步都显示请求状态、响应与引擎告警，便于定位书源问题。">
+<style>
+:root{--ink:#28241e;--muted:#847d72;--paper:#f8f4eb;--accent:#c75d36;--line:#e8dfd0;--card:#fffdf8;
+      --good:#3e9d5f;--warn:#c98a00;--bad:#c0392b;
+      --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.topbar{min-height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+        justify-content:space-between;padding:8px clamp(14px,4vw,36px);background:var(--card);position:sticky;top:0;z-index:3}
+.brand{font:bold 18px Georgia,serif;text-decoration:none;color:var(--ink)}
+.brand span{font:12px sans-serif;color:var(--accent);margin-left:7px;letter-spacing:1px}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;
+      background:var(--paper);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.chip b{color:var(--ink);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--good)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+main{max-width:1100px;margin:auto;padding:0 clamp(14px,4vw,36px) 70px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h1{font-size:clamp(22px,3.4vw,30px);margin:26px 0 4px;font-weight:600}
+h2{font-size:17px;margin:0 0 12px;font-weight:600}
+h3{font-size:15px;margin:0 0 8px;font-weight:600}
+p{margin:0 0 10px}
+.sub{color:var(--muted);font-size:13px}
+.lead{color:#5f5850;max-width:76ch}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input[type=text],input[type=number],textarea{border:1px solid var(--line);background:var(--card);border-radius:5px;padding:8px 10px;min-width:0}
+select{max-width:min(560px,80vw)}
+textarea{width:100%;min-height:132px;font:13px/1.6 var(--mono);resize:vertical}
+button{border:1px solid var(--accent);background:var(--card);color:var(--accent);border-radius:5px;padding:8px 16px;cursor:pointer;font-weight:600}
+button:hover{background:#f3ecdd}
+button.primary{background:var(--accent);color:#fff}
+button.primary:hover{background:#b4512d}
+button:disabled{opacity:.45;cursor:not-allowed}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--accent);font-size:13.5px}
+.mono{font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.box{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:12px 14px;margin-top:12px}
+.src-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.src-name{font-weight:600}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13.5px;margin-top:8px}
+.kv dt{color:var(--muted);white-space:nowrap}
+.kv dd{margin:0;word-break:break-word}
+.card{border:1px solid var(--line);background:var(--card);border-radius:8px;margin-top:14px;overflow:hidden}
+.card-head{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--line);background:#fdfaf3;flex-wrap:wrap}
+.badge{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--paper);white-space:nowrap}
+.badge.ok{color:#fff;background:var(--good);border-color:var(--good)}
+.badge.warn{color:#fff;background:var(--warn);border-color:var(--warn)}
+.badge.bad{color:#fff;background:var(--bad);border-color:var(--bad)}
+.badge.run{color:var(--accent);border-color:var(--accent)}
+.card-body{padding:12px 14px}
+.url{font-family:var(--mono);font-size:12px;background:#f4efe4;border:1px solid var(--line);border-radius:5px;
+     padding:7px 9px;word-break:break-all;margin:0 0 10px}
+.stat{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px}
+.stat b{color:var(--ink);font-weight:600}
+pre{font-family:var(--mono);font-size:12px;line-height:1.55;background:#f4efe4;border:1px solid var(--line);border-radius:5px;
+    padding:9px 11px;margin:8px 0 0;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.warns{margin:8px 0 0;padding:0 0 0 18px;color:var(--warn);font-size:13px}
+.warns li{margin:2px 0}
+.results{margin:8px 0 0;padding:0;list-style:none}
+.results li{border-top:1px solid var(--line);padding:8px 0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.results li:first-child{border-top:0}
+/* 整行可点：点章名、点空白、点按钮都触发同一动作（按钮本身不绑事件，避免冒泡双触发） */
+.results li.row-click{cursor:pointer;border-radius:5px;padding-left:6px;padding-right:6px;margin:0 -6px;transition:background .12s}
+.results li.row-click:hover{background:#f7f2e6}
+.results li.row-click:active{background:#f1ead9}
+.results .t{font-weight:600}
+.results .a{color:var(--muted);font-size:13px}
+.results button{padding:3px 10px;font-size:12.5px;font-weight:400}
+.verdict{position:sticky;bottom:0;margin-top:16px;padding:12px 16px;border-radius:8px;border:1px solid var(--line);
+         background:var(--card);font-weight:600;box-shadow:0 -2px 12px rgba(0,0,0,.05)}
+.verdict.ok{border-color:var(--good);color:var(--good)}
+.verdict.warn{border-color:var(--warn);color:var(--warn)}
+.verdict.bad{border-color:var(--bad);color:var(--bad)}
+.hint{font-size:13px;color:var(--warn);margin-top:8px}
+.hint.bad{color:var(--bad)}
+.tag{display:inline-block;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin:2px 4px 2px 0;background:var(--paper)}
+.tag.miss{border-color:var(--bad);color:var(--bad)}
+footer{padding:22px 0 40px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/">源阅<span>书源测试工具</span></a>
+  <div class="chips">
+    <span class="chip"><i class="dot" id="dot-proxy"></i>服务 <b id="txt-proxy">检测中</b></span>
+    <span class="chip"><i class="dot" id="dot-sandbox"></i>JS 沙箱 <b id="txt-sandbox">检测中</b></span>
+    <span class="chip" id="chip-count">书源 —</span>
+  </div>
+</header>
+
+<main>
+  <h1>书源测试工具</h1>
+  <p class="lead">
+    逐环节验证一条书源是否可用：<b>搜索 → 详情 → 目录 → 正文</b>。每一步都会显示请求地址、HTTP 状态、耗时、
+    响应字节与片段、引擎告警，以及该步解析出的值 —— 哪一环坏了、坏在哪一条规则上，一眼可见。
+  </p>
+  <p class="sub">本页<b>只读</b>：不会保存或修改你的书源，也不会写入阅读进度。</p>
+
+  <section>
+    <h2>① 选择被测书源</h2>
+    <div class="row">
+      <select id="sel-source"><option>加载中…</option></select>
+      <button id="btn-use-stored" class="primary">使用该书源</button>
+    </div>
+    <details>
+      <summary>或粘贴自定义书源 JSON（未保存的源也能测）</summary>
+      <textarea id="ta-json" spellcheck="false" placeholder='{"bookSourceName":"我的源","bookSourceUrl":"https://example.com","searchUrl":"/search?q={{key}}","ruleSearch":{"bookList":"...","name":"...","author":"...","bookUrl":"..."},"ruleBookInfo":{},"ruleToc":{},"ruleContent":{}}'></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="btn-use-pasted">使用粘贴的书源</button>
+        <span class="sub">也可以只覆盖当前源的部分字段（与已选源合并）</span>
+      </div>
+    </details>
+    <div id="src-info"></div>
+    <div id="allow-diag"></div>
+  </section>
+
+  <section id="sec-steps" hidden>
+    <h2>② 逐环节测试</h2>
+    <div class="row">
+      <input type="text" id="in-keyword" placeholder="搜索关键词" value="">
+      <input type="number" id="in-page" min="1" value="1" style="width:90px" title="页码">
+      <button id="btn-run-all" class="primary">▶ 一键全跑</button>
+      <button id="btn-reset">重置</button>
+    </div>
+    <div id="steps"></div>
+    <div id="verdict" class="verdict" hidden></div>
+  </section>
+</main>
+
+<footer>
+  <p>诊断口径：<b>✅ 可用</b>=该步有真实数据；<b>⚠️ 部分</b>=有响应但字段空/命中 0 条/有规则告警；<b>❌ 失败</b>=请求或解析失败。</p>
+  <p class="mono">本页引用的引擎资源带 <code>?v=</code> 串（与首页同步：改 public/js 后跑 npm run bump-assets，再把这里的串一并更新）。</p>
+</footer>
+
+<!-- 与首页同一套出口逻辑：默认本机中继（出口 = 本机 IP），只有显式选 server 才走 /api/fetch。
+     诊断页必须跟真实运行路径一致，否则测出来的是「服务器能不能抓」，而不是「用户能不能抓」。 -->
+<script>window.READER_PROXY = (function () {
+  function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  if (!/^https?:$/.test(location.protocol)) return '';
+  var ch = ls('yuanread.channel');
+  if (ch === 'direct') return '';
+  if (ch === 'server') return '/api/fetch?url=';
+  var addr = 'http://127.0.0.1:7899';
+  try {
+    var v = JSON.parse(ls('yuanread.relay') || 'null');
+    if (typeof v === 'string' && /^https?:\/\//i.test(v)) addr = v;
+  } catch (e) { /* 坏 JSON 用默认地址 */ }
+  return addr.replace(/\?url=$/, '').replace(/\/+$/, '') + '/?url=';
+})();</script>
+<script src="/js/source-hosts.js?v=20261011a"></script>
+<script src="/js/parser-engine.js?v=20261204b"></script>
+<!-- parser-engine 里的 SourceEngine 是**顶层 const**（落在全局词法环境，不是 window 属性）：
+     同页面用 <script> 加载的兄弟脚本可以裸用它，但本页的工具脚本放在子目录里、按规约要显式取用，
+     所以由这段同作用域的内联脚本把它桥接到 window（内联脚本与 parser-engine 共享全局词法环境）。 -->
+<script>window.__YR_ENGINE__ = (typeof SourceEngine !== 'undefined') ? SourceEngine : null;</script>
+<script src="/js/legado-sandbox/crypto-mini.js?v=20261011a"></script>
+<script src="/js/legado-sandbox/jsoup.js?v=20261011a"></script>
+<script src="/js/legado-sandbox/bootstrap-source.js?v=20261011a"></script>
+<script src="/js/legado-sandbox/engine-helpers.js?v=20261011a"></script>
+<script src="/js/legado-sandbox/index.js?v=20261203c"></script>
+<script src="/js/tool/source-test-dom.js?v=20261011a"></script>
+<script src="/js/tool/source-test.js?v=20261203a"></script>
+</body>
+</html>

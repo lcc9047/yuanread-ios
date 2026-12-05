@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  源阅 · 网页端图标源文件（单一来源）—— 方案三「松绿描金」。
+
+  ⚠️ 为什么单独放一个 SVG 而不是直接写 PNG：`scripts/gen-app-icons.js` 以本文件为**唯一输入**
+  生成 apple-touch-icon.png / icon-192.png / icon-512.png / favicon.ico。
+  换方案 = 只改这一个文件 + 重跑一次脚本，不会出现「PNG 与源码不一致」的漂移。
+
+  与本仓库其它两处的关系（三处同源，改方案要一起改）：
+  - 安卓前景层：`android-app/app/src/main/res/drawable/ic_launcher_foreground.xml`
+  - 安卓背景层：`android-app/app/src/main/res/values/ic_launcher_background.xml`
+  取景差异是刻意的：安卓自适应图标会被系统裁成圆形/方形，内容必须缩在中央安全区内；
+  网页端是**满幅方块**（iOS 自己会给 apple-touch-icon 加圆角），所以这里可以更大更满。
+
+  配色（三色结构，2026-09-18 用户从四套方案里选定）：
+    松绿底   #2f6b4f（与 App 已有的「浅薄荷」主题同色系）
+    米白书页 #f1f6ee
+    描金印章 #e8b84b
+  两层米白晕染（14%/24% 透明度）模拟水墨渗化，叠出层次但不用渐变 —— 矢量在小尺寸下更稳。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <rect x="0" y="0" width="108" height="108" fill="#2f6b4f"/>
+  <rect x="38" y="18" width="46" height="56" rx="9" fill="#f1f6ee" opacity="0.14"/>
+  <rect x="34" y="22" width="46" height="56" rx="9" fill="#f1f6ee" opacity="0.24"/>
+  <rect x="30" y="26" width="46" height="56" rx="8" fill="#f1f6ee"/>
+  <rect x="66" y="66" width="14" height="14" rx="3" fill="#e8b84b" transform="rotate(-6 73 73)"/>
+</svg>

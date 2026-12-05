@@ -1,0 +1,53 @@
+{
+  "bookSourceName": "苦读书",
+  "bookSourceGroup": "小说",
+  "bookSourceType": 0,
+  "ruleVersion": 5,
+  "bookSourceUrl": "https://m.kudushu.org",
+  "bookSourceComment": "【版本】rv5：若 App 报 `Could not parse query '@css:...'`，说明装的是 rv<5 的旧版 —— 旧规则把 `@css:` 写在 `||` 第二段，Legado 只剥首段前缀，整串丢进 jsoup 必炸；且 `:contains(下一章)` 在本站恒不命中（文案是破折号「下—页 / 下—章」）。杰奇 CMS 移动站。必须带浏览器 UA（无 UA 直接 CF 403）；详情/目录/正文服务端渲染，故 renderMode=plain。目录 20 章/页；正文分页形如 /{章id}_2/，翻页按钮固定是 .p1.p3 里的 a（分页时文案「下—页」、末页「下—章」，是破折号不是「一」），故 nextContentUrl 用**裸 CSS**（不带 @css: 前缀，兼容把整串当 CSS 的客户端）、不写 :contains（旧写法在单页章节上会落到 :contains 备选段，不支持该扩展的客户端会整串抛 Could not parse query）。探索含 18 分类 + 13 榜单（.article / .articlegeneral / .full_content 三结构）。详见 §20。",
+  "enabled": true,
+  "enabledExplore": true,
+  "header": "{\"User-Agent\":\"Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1\"}",
+  "searchUrl": "https://m.kudushu.org/modules/article/search.php?searchkey={{java.encodeURI(key)}}",
+  "ruleSearch": {
+    "bookList": "@css:.searchresult p.sone",
+    "name": "@css:a[href*=\"/html/\"]@text",
+    "author": "@css:.author a@text",
+    "bookUrl": "@css:a[href*=\"/html/\"]@href",
+    "checkKeyWord": "斗破"
+  },
+  "exploreUrl": "总排行榜::https://m.kudushu.org/top/allvisit/{{page}}.html\n月排行榜::https://m.kudushu.org/top/monthvisit/{{page}}.html\n周排行榜::https://m.kudushu.org/top/weekvisit/{{page}}.html\n日排行榜::https://m.kudushu.org/top/dayvisit/{{page}}.html\n总推荐榜::https://m.kudushu.org/top/allvote/{{page}}.html\n月推荐榜::https://m.kudushu.org/top/monthvote/{{page}}.html\n周推荐榜::https://m.kudushu.org/top/weekvote/{{page}}.html\n日推荐榜::https://m.kudushu.org/top/dayvote/{{page}}.html\n总收藏榜::https://m.kudushu.org/top/goodnum/{{page}}.html\n字数排行::https://m.kudushu.org/top/size/{{page}}.html\n最新入库::https://m.kudushu.org/top/postdate/{{page}}.html\n最近更新::https://m.kudushu.org/top/lastupdate/{{page}}.html\n完本小说::https://m.kudushu.org/fulltop/allvisit/{{page}}.html\n玄幻魔法::https://m.kudushu.org/sort/1/1.html\n武侠修真::https://m.kudushu.org/sort/2/1.html\n都市言情::https://m.kudushu.org/sort/3/1.html\n历史军事::https://m.kudushu.org/sort/4/1.html\n侦探推理::https://m.kudushu.org/sort/5/1.html\n网游动漫::https://m.kudushu.org/sort/6/1.html\n科幻小说::https://m.kudushu.org/sort/7/1.html\n恐怖灵异::https://m.kudushu.org/sort/8/1.html\n言情小说::https://m.kudushu.org/sort/9/1.html\n其他类型::https://m.kudushu.org/sort/10/1.html\n经部::https://m.kudushu.org/sort/11/1.html\n史书::https://m.kudushu.org/sort/12/1.html\n子部::https://m.kudushu.org/sort/13/1.html\n集部::https://m.kudushu.org/sort/14/1.html\n四库之外::https://m.kudushu.org/sort/15/1.html\n古典书籍::https://m.kudushu.org/sort/16/1.html\n诗歌::https://m.kudushu.org/sort/17/1.html\n宋词::https://m.kudushu.org/sort/18/1.html",
+  "ruleExplore": {
+    "bookList": "@css:.article||.articlegeneral||.full_content",
+    "name": "@css:h6 a@text||.p2 a@text",
+    "bookUrl": "@css:h6 a@href||.p2 a@href",
+    "author": "@css:p.author a@text||.p3 a@text",
+    "kind": "@css:.p1@text##^\\[|\\]$##",
+    "intro": "@css:p.simple@text",
+    "coverUrl": "@css:.pic img@src##^http:##https:"
+  },
+  "ruleBookInfo": {
+    "name": "@css:.cataloginfo h3@text",
+    "author": "@css:.infotype p:nth-of-type(1)@text##^作者：##",
+    "kind": "@css:.infotype p:nth-of-type(2)@text##^类型：##",
+    "lastChapter": "@css:.infotype p:nth-of-type(4) a@text",
+    "intro": "@css:.intro p@text",
+    "coverUrl": "@css:.pic img@src##^http:##https:"
+  },
+  "ruleToc": {
+    "chapterList": "@css:.info_menu1 ~ .info_menu1 .list_xm ul a",
+    "chapterName": "text",
+    "chapterUrl": "@href",
+    "nextTocUrl": "@css:.listpage .right a@href",
+    "tocPageNextCss": ".listpage .right a"
+  },
+  "ruleContent": {
+    "content": "@css:#novelcontent@html##(^[\\s\\S]{0,200}?\\(第\\d+/\\d+页\\))|（本章未完[^）]*）|<div[^>]*id=\"content_tip\"[^>]*>[\\s\\S]*?</div>|最新网址：[^<]*##",
+    "nextContentUrl": ".p1.p3 a@href",
+    "renderMode": "plain",
+    "mergePages": true,
+    "maxPages": 6
+  },
+  "bookDetailUrlPattern": "^/book/\\d+/?$",
+  "proxy": "auto"
+}

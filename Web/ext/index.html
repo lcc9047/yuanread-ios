@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源阅 · 抓取桥扩展</title>
+<meta name="description" content="装一次「源阅抓取桥」，网页版的抓取就由你自己的浏览器发出：免 CORS、能改 UA、不再受服务器出口 IP 的影响。">
+<style>
+:root{--ink:#28241e;--muted:#847d72;--paper:#f8f4eb;--accent:#c75d36;--line:#e8dfd0;--card:#fffdf8;--good:#3e9d5f;--warn:#c98a00;--bad:#b4432f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.topbar{height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,5vw,72px);background:var(--card);position:sticky;top:0;z-index:2}
+.brand{font:bold 19px Georgia,serif;letter-spacing:.3px;text-decoration:none;color:var(--ink)}
+.brand span{font:12px sans-serif;color:var(--accent);margin-left:7px;letter-spacing:1px}
+.topbar a.link{font-size:13px;color:var(--muted);text-decoration:none}
+.topbar a.link:hover{color:var(--accent)}
+main{max-width:920px;margin:auto;padding:0 24px 64px}
+.hero{padding:44px 0 30px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(24px,4.2vw,34px);line-height:1.3;margin:0 0 12px;font-weight:600}
+h2{font-size:19px;margin:0 0 10px;font-weight:600}
+h3{font-size:15px;margin:0 0 4px;font-weight:600}
+p{margin:0 0 10px;max-width:64ch}
+.lead{font-size:16px;color:#5f5850}
+.sub{color:var(--muted);font-size:13px}
+section{padding:32px 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;color:var(--muted)}
+.chip b{font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--good)}
+.dot.no{background:var(--bad)}
+.dot.wait{background:var(--warn)}
+.btn{display:inline-block;border-radius:4px;padding:13px 26px;font-size:15px;text-decoration:none;border:1px solid var(--accent);cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:#b4512d}
+.btn.ghost{color:var(--accent);background:var(--card)}
+.btn.ghost:hover{background:#f3ecdd}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.cta-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:14px 0 0}
+.steps li{counter-increment:s;position:relative;padding:0 0 16px 44px;margin:0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font:600 13px/26px sans-serif;text-align:center}
+.steps code{background:#f1e9da;border:1px solid var(--line);border-radius:3px;padding:1px 6px;font:13px/1.5 ui-monospace,Consolas,monospace;word-break:break-all}
+.panel{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:16px 18px;margin-top:16px}
+.panel.ok{border-color:#bfe0cb;background:#f4faf6}
+.panel.no{border-color:#efc9c0;background:#fdf6f4}
+.panel h3{margin-bottom:6px}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:16px}
+.kv{font-size:13px;color:var(--muted);word-break:break-all}
+.kv b{color:var(--ink);font-weight:600}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+footer{padding:26px 0;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">源阅<span>抓取桥</span></a>
+  <a class="link" href="/">← 回到书架</a>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>让抓取走你自己的浏览器</h1>
+    <p class="lead">装一次扩展，网页版里所有对书源站点的请求都由你的浏览器发出：不受跨域限制、能带真实 UA、出口是你家的网络。</p>
+    <div id="status" class="chip"><span class="dot wait"></span><b>正在检测…</b><span>检查本机有没有装扩展</span></div>
+
+    <div id="panel-ready" class="panel ok" hidden>
+      <h3>已经装好了</h3>
+      <p>扩展在运行，抓取会自动优先走它。不需要再跑本机中继进程，也不需要经过服务器。</p>
+      <p class="note">如果刚刚才装、页面没刷新过，按 <b>F5</b> 之后再回来确认一次。</p>
+    </div>
+
+    <div id="panel-missing" class="panel no" hidden>
+      <h3>还没装</h3>
+      <p>下载 zip、解压、在浏览器里「加载解压缩的扩展」——三步，之后一直有效，升级也不用手动换。</p>
+      <div class="cta-row">
+        <a id="dl" class="btn primary" href="/download/yuanread-ext.zip" download>下载扩展</a>
+        <button id="recheck" class="btn ghost" type="button">重新检测</button>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>下载并解压</h3>
+          <p class="sub">把 zip 解到任意固定目录（比如 <code>D:\tools\yuanread-ext</code>）。这个目录不能删，浏览器每次启动都从这里加载。</p>
+        </li>
+        <li>
+          <h3>打开扩展管理页</h3>
+          <p class="sub">Edge 输入 <code>edge://extensions</code>，Chrome 输入 <code>chrome://extensions</code>，打开左下角「开发人员模式」。</p>
+        </li>
+        <li>
+          <h3>加载解压缩的扩展</h3>
+          <p class="sub">点「加载解压缩的扩展」，选刚才解压出来的目录（里面能看到 <code>manifest.json</code>），回到源阅刷新一次页面。</p>
+        </li>
+      </ol>
+    </div>
+
+    <div id="panel-blocked" class="panel no" hidden>
+      <h3>检测不到扩展</h3>
+      <p>当前页面不是源阅的常规入口，扩展只在本机 / 局域网 / 本域名下应答。</p>
+      <p class="note">请用 <code>http://127.0.0.1:4173</code>、局域网 IP，或 <code>https://lcc1107.ltd</code> 打开；<code>file://</code> 打开时扩展不会响应。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>它解决什么</h2>
+    <div class="grid2">
+      <div>
+        <h3>跨域</h3>
+        <p class="sub">书源站点不会给网页发 <code>Access-Control-Allow-Origin</code>，页面的 <code>fetch</code> 拿不到响应体。扩展的 service worker 有 host 权限，不受这条约束。</p>
+      </div>
+      <div>
+        <h3>改不了的头</h3>
+        <p class="sub"><code>User-Agent</code> / <code>Referer</code> / <code>Cookie</code> 属于 forbidden header，JS 设了等于没设。扩展用 <code>declarativeNetRequest</code> 在网络层改写，书源里声明什么就发什么。</p>
+      </div>
+      <div>
+        <h3>出口 IP</h3>
+        <p class="sub">机房 IP 被 Cloudflare 按 ASN 拦掉时（同一时刻家宽能通），请求改从你的网络发出，服务器不再参与。</p>
+      </div>
+      <div>
+        <h3>少一个进程</h3>
+        <p class="sub">装了扩展，本机中继（<code>tools/local-relay.js</code>）可以不跑；没装时它仍是后备通道。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>它做不到什么</h2>
+    <p>扩展只发 HTTP，<b>不渲染页面</b>。正文由 JS 画出来的站点（骨架空、内容靠 XHR 填）仍然需要渲染通道：</p>
+    <ul class="sub">
+      <li>本机：<code>node tools/local-relay.js</code>，它调你机器上已装的 Chrome（CDP），不额外下浏览器。</li>
+      <li>服务器：<code>webView=1</code> 请求走 Playwright，但出口仍是服务器的 IP。</li>
+    </ul>
+    <p class="note">另外两处已知短板：GBK 站点正文可能乱码（当前按 UTF-8 解码）；不需要登录的站点不受影响，需要你本人登录态才能看的章节，扩展默认不带 Cookie。</p>
+  </section>
+
+  <section>
+    <h2>产物信息</h2>
+    <div id="info" class="kv">读取中…</div>
+    <p class="note">zip 由 <code>scripts/pack-extension.js</code> 从 <code>extension/</code> 目录生成，固定时间戳保证可复现；改了源码忘了重打包，<code>node scripts/pack-extension.js --check</code> 会报出来。</p>
+  </section>
+
+  <footer>源阅 · 抓取桥 · 本地优先，抓取不出你的网络</footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var EXT_TAG = '__yuanread_ext__';
+  var statusEl = document.getElementById('status');
+  var readyEl = document.getElementById('panel-ready');
+  var missingEl = document.getElementById('panel-missing');
+  var blockedEl = document.getElementById('panel-blocked');
+  var dlEl = document.getElementById('dl');
+  var recheckEl = document.getElementById('recheck');
+  var infoEl = document.getElementById('info');
+
+  /* content script 只在白名单 host 上注入，所以先在页面侧判断自己在不在名单里。
+     名单与 extension/content.js 的 ALLOWED_HOST 必须保持一致 —— 两边都不认的地址，
+     探测必然超时，那不是「没装」，是「装在这里也不会应答」。 */
+  function hostAllowed() {
+    var h = location.hostname;
+    if (!h) return false;
+    if (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]') return true;
+    if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+    if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+    if (/^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+    if (h === 'lcc1107.ltd' || /\.lcc1107\.ltd$/.test(h)) return true;
+    return false;
+  }
+
+  function setStatus(kind, text, note) {
+    statusEl.innerHTML = '';
+    var dot = document.createElement('span');
+    dot.className = 'dot ' + kind;
+    var b = document.createElement('b');
+    b.textContent = text;
+    var s = document.createElement('span');
+    s.textContent = note || '';
+    statusEl.appendChild(dot);
+    statusEl.appendChild(b);
+    if (note) statusEl.appendChild(s);
+  }
+
+  function probe(timeoutMs) {
+    return new Promise(function (resolve) {
+      var id = 'p' + Math.random().toString(36).slice(2);
+      var done = false;
+      function finish(v) {
+        if (done) return;
+        done = true;
+        window.removeEventListener('message', onMsg);
+        resolve(v);
+      }
+      function onMsg(e) {
+        if (e.source !== window) return;
+        var d = e.data;
+        if (!d || d.__yuanread !== 1 || d.id !== id || d.type !== 'pong') return;
+        if (d.tag !== EXT_TAG) return;
+        finish({ ok: true, version: d.version || '' });
+      }
+      window.addEventListener('message', onMsg);
+      window.postMessage({ __yuanread: 1, type: 'ping', id: id }, '*');
+      setTimeout(function () { finish({ ok: false }); }, timeoutMs || 900);
+    });
+  }
+
+  function render(result) {
+    readyEl.hidden = missingEl.hidden = blockedEl.hidden = true;
+    if (result.ok) {
+      setStatus('ok', '已安装', result.version ? '扩展 v' + result.version : '扩展在运行');
+      readyEl.hidden = false;
+    } else if (!hostAllowed()) {
+      setStatus('wait', '无法检测', '当前地址不在扩展的应答名单里');
+      blockedEl.hidden = false;
+    } else {
+      setStatus('no', '未安装', '抓取暂时走中继或服务器');
+      missingEl.hidden = false;
+    }
+  }
+
+  function run() {
+    setStatus('wait', '正在检测…', '检查本机有没有装扩展');
+    probe(900).then(render);
+  }
+
+  /* 版本 / 大小 / sha256：产物信息来自打包脚本生成的 ext-info.json，
+     页面上写死的版本号会在下次打包后悄悄过期，所以这里以文件为准、写死的只作兜底。 */
+  fetch('/download/ext-info.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (info) {
+      if (!info) { infoEl.textContent = '未找到产物信息（先跑 node scripts/pack-extension.js）'; return; }
+      if (dlEl) dlEl.setAttribute('href', '/download/' + info.file);
+      var rows = [
+        ['扩展名', info.name],
+        ['版本', info.version + '（manifest v' + info.manifestVersion + '）'],
+        ['文件', info.file + ' · ' + info.bytes + ' 字节'],
+        ['sha256', String(info.sha256 || '').slice(0, 32) + '…'],
+        ['打包时间', String(info.builtAt || '').replace('T', ' ').replace(/\..*$/, ' UTC')]
+      ];
+      infoEl.innerHTML = rows.map(function (r) {
+        return '<div><b>' + r[0] + '</b>：' + r[1] + '</div>';
+      }).join('');
+    })
+    .catch(function () { infoEl.textContent = '产物信息读取失败（不影响下载）'; });
+
+  if (recheckEl) recheckEl.addEventListener('click', run);
+  if (window.__YREAD_EXT_READY === true) {
+    render({ ok: true });
+  } else {
+    run();
+  }
+})();
+</script>
+</body>
+</html>
