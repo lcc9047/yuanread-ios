@@ -159,7 +159,7 @@ footer{padding:22px 0 40px;color:var(--muted);font-size:12.5px}
   return addr.replace(/\?url=$/, '').replace(/\/+$/, '') + '/?url=';
 })();</script>
 <script src="/js/source-hosts.js?v=20261011a"></script>
-<script src="/js/parser-engine.js?v=20261204b"></script>
+<script src="/js/parser-engine.js?v=20261209a"></script>
 <!-- parser-engine 里的 SourceEngine 是**顶层 const**（落在全局词法环境，不是 window 属性）：
      同页面用 <script> 加载的兄弟脚本可以裸用它，但本页的工具脚本放在子目录里、按规约要显式取用，
      所以由这段同作用域的内联脚本把它桥接到 window（内联脚本与 parser-engine 共享全局词法环境）。 -->

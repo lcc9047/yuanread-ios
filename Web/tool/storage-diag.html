@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源阅 · 本地存储诊断</title>
+<style>
+  :root{--paper:#F5F0E6;--card:#fff;--ink:#2C2823;--ink2:#6B6359;--line:#E5DDCE;--ok:#3D9463;--warn:#C0872F;--dead:#B3453A;--accent:#C8552B}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC",sans-serif;padding:16px 14px 40px}
+  h1{font-size:19px;margin:0 0 4px}
+  .lead{font-size:13px;color:var(--ink2);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 8px;letter-spacing:.3px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:5px 0;border-bottom:1px solid #f0ece4;vertical-align:top}
+  th{color:var(--ink2);font-weight:500;width:44%}
+  td{font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+  .b{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:600}
+  .b.ok{color:var(--ok);background:#EDF6F0}
+  .b.warn{color:var(--warn);background:#FBF3E4}
+  .b.dead{color:var(--dead);background:#FBF0EE}
+  .verdict{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 14px;font-size:13.5px;margin-bottom:12px}
+  .verdict b{color:var(--accent)}
+  ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink2)}
+  li{margin:3px 0}
+  .btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);height:40px;padding:0 14px;border-radius:10px;font:inherit;font-size:14px}
+  .foot{font-size:12px;color:var(--ink2);margin-top:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>本地存储诊断</h1>
+<p class="lead">只读页面：不写入、不修改、不上传任何数据。用来判断「账号 / 书源消失」到底是浏览器清了本地数据，还是代码覆盖了它。</p>
+
+<div id="verdict" class="verdict">正在检测…</div>
+
+<div class="card">
+  <h2>① 本地快照（localStorage）</h2>
+  <table id="ls"></table>
+</div>
+
+<div class="card">
+  <h2>② 本地数据库（IndexedDB）</h2>
+  <table id="idb"></table>
+</div>
+
+<div class="card">
+  <h2>③ 登录态</h2>
+  <table id="auth"></table>
+</div>
+
+<button class="btn" id="copy">复制结果</button>
+
+<p class="foot">
+  判定口径：<br>
+  · <b>书架条数 &gt; 0 而书源 0 条</b> → 浏览器存储还在，是代码把书源覆盖掉了（旧版本 bug，已修）。<br>
+  · <b>书架 0 条 + 书源 0 条 + cookie 无</b> → 这台设备的站点数据被整体清理过（清缓存 / iOS ITP / 换浏览器）。<br>
+  · <b>cookie 有而界面显示未登录</b> → 前端状态问题，不是真的掉登录。
+</p>
+
+<script>
+'use strict';
+const OUT = [];
+
+function row(label, value, tone) {
+  const cls = tone ? `<span class="b ${tone}">${value}</span>` : value;
+  return `<tr><th>${label}</th><td>${cls}</td></tr>`;
+}
+
+function lsItem(k) {
+  try {
+    const raw = localStorage.getItem(k);
+    if (raw === null) return null;
+    return JSON.parse(raw);
+  } catch { return undefined; }
+}
+
+function paint(id, rows) {
+  document.getElementById(id).innerHTML = rows.join('');
+}
+
+async function checkIdb() {
+  return new Promise(resolve => {
+    let req;
+    try { req = indexedDB.open('yuanread'); } catch { resolve(null); return; }
+    req.onerror = () => resolve(null);
+    req.onsuccess = () => {
+      const db = req.result;
+      const names = [...db.objectStoreNames];
+      if (!names.length) { resolve({ counts: {} }); db.close(); return; }
+      const t = db.transaction(names, 'readonly');
+      const counts = {};
+      let left = names.length;
+      names.forEach(n => {
+        const c = t.objectStore(n).count();
+        c.onsuccess = () => { counts[n] = c.result; if (--left === 0) { db.close(); resolve({ counts }); } };
+        c.onerror = () => { counts[n] = 'err'; if (--left === 0) { db.close(); resolve({ counts }); } };
+      });
+    };
+  });
+}
+
+async function main() {
+  const src = lsItem('yuanread.sources');
+  const bak = lsItem('yuanread.sources-backup');
+  const books = lsItem('yuanread.books');
+  const booksBak = lsItem('yuanread.books-backup');
+  const sync = lsItem('yuanread.sync');
+  const pref = lsItem('yuanread.preferences');
+  const migrated = (() => { try { return localStorage.getItem('yuanread.migrated'); } catch { return null; } })();
+
+  const len = x => (Array.isArray(x) ? x.length : (x === null ? '不存在' : typeof x === 'object' ? '对象' : '无法解析'));
+
+  paint('ls', [
+    row('书源快照 <code>yuanread.sources</code>', len(src), Array.isArray(src) && src.length ? 'ok' : 'warn'),
+    row('书源备份 <code>yuanread.sources-backup</code>', len(bak), Array.isArray(bak) && bak.length ? 'ok' : 'warn'),
+    row('书架快照 <code>yuanread.books</code>', len(books), Array.isArray(books) && books.length ? 'ok' : 'warn'),
+    row('书架备份 <code>yuanread.books-backup</code>', len(booksBak), Array.isArray(booksBak) && booksBak.length ? 'ok' : 'warn'),
+    row('同步记账 <code>yuanread.sync</code>', sync === null ? '不存在' : (sync.loggedIn ? 'loggedIn=true' : 'loggedIn=false'), sync && sync.loggedIn ? 'ok' : 'warn'),
+    row('账号名', (sync && sync.account) || '（无记录）'),
+    row('上次同步', sync && sync.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString() : '（无记录）'),
+    row('偏好 <code>yuanread.preferences</code>', pref === null ? '不存在' : '有'),
+    row('迁移标记 <code>yuanread.migrated</code>', migrated === null ? '不存在' : migrated),
+    row('localStorage 条目总数', (() => { try { return localStorage.length; } catch { return '不可用'; } })()),
+  ]);
+
+  const idb = await checkIdb();
+  const c = idb && idb.counts ? idb.counts : null;
+  paint('idb', c ? [
+    row('数据库 <code>yuanread</code>', '可打开', 'ok'),
+    row('sources（书源）', String(c.sources ?? '无此表'), (c.sources || 0) > 0 ? 'ok' : 'warn'),
+    row('books（书架）', String(c.books ?? '无此表'), (c.books || 0) > 0 ? 'ok' : 'warn'),
+    row('recent（最近）', String(c.recent ?? '无此表'), (c.recent || 0) > 0 ? 'ok' : 'warn'),
+    row('chapterCache（章节缓存）', String(c.chapterCache ?? '无此表')),
+    row('preferences（偏好）', String(c.preferences ?? '无此表')),
+  ] : [row('数据库 <code>yuanread</code>', '打不开（浏览器禁用或无痕模式）', 'dead')]);
+
+  let me = null, meErr = '';
+  try {
+    const r = await fetch('/api/account/me', { credentials: 'same-origin' });
+    if (r.ok) me = await r.json();
+    else meErr = 'HTTP ' + r.status;
+  } catch (e) { meErr = e.message; }
+
+  const cookieVisible = (() => { try { return document.cookie ? document.cookie.split(';').map(s => s.trim().split('=')[0]).join(', ') : '（JS 不可见，HttpOnly）'; } catch { return '不可读'; } })();
+
+  /* /api/account/me 未登录时也返回 200（body 里 user 为 null），所以判据必须是 me.user 而不是 r.ok */
+  const logged = !!(me && me.user);
+
+  paint('auth', [
+    row('GET <code>/api/account/me</code>', me ? (logged ? '200，已登录' : '200，未登录') : ('失败 ' + meErr), logged ? 'ok' : 'warn'),
+    row('服务端认定账号', logged ? (me.user.username || '') : '（未登录）'),
+    row('JS 可见 Cookie', cookieVisible),
+  ]);
+
+  const idbSources = c ? (c.sources || 0) : 0;
+  const idbBooks = c ? (c.books || 0) : 0;
+  const lsSources = Array.isArray(src) ? src.length : 0;
+
+  let msg;
+  if (logged) {
+    msg = '<b>账号正常</b>：服务端认得出你，Cookie 也还在。界面上若显示「登录」只是前端状态没刷新，点一次同步或刷新即可。';
+  } else if (idbBooks > 0 || lsSources > 0 || (Array.isArray(books) && books.length)) {
+    msg = '<b>浏览器存储还在</b>（书架/书源有数据），但登录 Cookie 已失效 —— 只掉了登录，不是整站数据被清。重新登录即可，书源还在。';
+  } else if ((idbSources + idbBooks) === 0 && lsSources === 0 && !logged) {
+    msg = '<b>这台设备的站点数据被整体清理过</b>：IndexedDB、localStorage、Cookie 同时为空。这是浏览器层动作（清缓存 / iOS 站点数据清理 / 换浏览器），不是服务器造成的。';
+  } else {
+    msg = '<b>部分数据还在</b>，请看下方明细判断是哪一层丢了。';
+  }
+  document.getElementById('verdict').innerHTML = msg;
+
+  OUT.push('== 判定 ==', document.getElementById('verdict').innerText, '', '== localStorage ==');
+  document.querySelectorAll('#ls tr').forEach(tr => OUT.push(tr.innerText.replace(/\s+/g, ' ')));
+  OUT.push('', '== IndexedDB ==');
+  document.querySelectorAll('#idb tr').forEach(tr => OUT.push(tr.innerText.replace(/\s+/g, ' ')));
+  OUT.push('', '== 登录 ==');
+  document.querySelectorAll('#auth tr').forEach(tr => OUT.push(tr.innerText.replace(/\s+/g, ' ')));
+  OUT.push('', 'UA: ' + navigator.userAgent, 'origin: ' + location.origin, 'time: ' + new Date().toISOString());
+}
+
+document.getElementById('copy').addEventListener('click', async () => {
+  const text = OUT.join('\n');
+  try { await navigator.clipboard.writeText(text); document.getElementById('copy').textContent = '已复制'; }
+  catch { alert(text); }
+});
+
+main().catch(e => {
+  document.getElementById('verdict').textContent = '检测出错：' + e.message;
+});
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="源阅" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="styles.css?v=20261205b" data-page-node-id="uTJTORg7YnVJGsY3OuUwTL" />
+  <link rel="stylesheet" href="styles.css?v=20261209a" data-page-node-id="uTJTORg7YnVJGsY3OuUwTL" />
   <!-- iOS 外壳视觉层：只在 App 内生效（App 注入 html[data-shell="ios"]）。
        浏览器与安卓不加载这份规则，因为所有选择器都挂在 [data-shell="ios"] 下。 -->
   <link rel="stylesheet" href="ios-shell.css?v=20261205a" />
@@ -534,7 +534,7 @@
 <!-- 书源「声明的域名」判据：单文件、浏览器与 Node 共享（tests/qa-source-hosts-parity.js 与服务端对拍）。
      必须在 parser-engine 之前装载：引擎的 SourceEngine.hostsOf 直接取用它。 -->
 <script src="js/source-hosts.js?v=20261019e"></script>
-<script src="js/parser-engine.js?v=20261204b"></script>
+<script src="js/parser-engine.js?v=20261209a"></script>
 <!-- Legado JS 沙箱（QuickJS-WASM，主线程同步）。只在**本机回环 origin** 启用；
      vendor 产物按需动态 import（不进关键路径）。crypto-mini 是同步 md5/AES（App 域书源签名与正文解密）；
      jsoup.js 是宿主侧的 Jsoup 子集。 -->
@@ -551,7 +551,7 @@
      ⚠️ app.js 必须排在最后 —— 它在加载末尾同步调用 init()，排在它后面的脚本那一刻还不存在
      （历史上 admin-ui.js 就因此被守卫静默跳过、后台功能永不生效）。
      每个模块都是 IIFE + Object.defineProperty 的显式对外契约访问器，不再向全局泄漏内部符号。 -->
-<script src="js/core.js?v=20261203a"></script>
+<script src="js/core.js?v=20261209b"></script>
 <!-- 模块外壳：把「一维页列表」升级为「模块 → 页」两级。
      必须排在 core.js 之后、app.js 之前 —— app.js 末尾的 init() 里的 bind() 会经全局委托
      调到 showPage()，而 showPage() 要问 YRShell「这个页属于哪个模块」。 -->
@@ -562,20 +562,20 @@
 <script src="js/coverart.js?v=20261019e"></script>
 <!-- 内容完整性守卫（限流壳）：纯函数 + 按域名的请求间距闸，被 net.js（退避重试）与
      download.js（补抓预计耗时）使用。必须排在 net.js 之前。 -->
-<script src="js/content-guard.js?v=20261205a"></script>
-<script src="js/net.js?v=20261205a"></script>
-<script src="js/catalog.js?v=20261203n"></script>
+<script src="js/content-guard.js?v=20261209a"></script>
+<script src="js/net.js?v=20261209a"></script>
+<script src="js/catalog.js?v=20261209a"></script>
 <script src="js/shelf.js?v=20261203k"></script>
-<script src="js/download.js?v=20261205a"></script>
-<script src="js/explore.js?v=20261203d"></script>
+<script src="js/download.js?v=20261209a"></script>
+<script src="js/explore.js?v=20261209a"></script>
 <script src="js/sources-panel.js?v=20261203e"></script>
 <script src="js/search.js?v=20261126a"></script>
 <script src="js/video.js?v=20261019e"></script>
 <script src="js/flow.js?v=20261125b"></script>
 <script src="js/flow-prefetch.js?v=20261125b"></script>
 <script src="js/reader.js?v=20261125b"></script>
-<script src="js/app.js?v=20261203k"></script>
-<script src="js/relay-pref.js?v=20261203d"></script>
+<script src="js/app.js?v=20261209b"></script>
+<script src="js/relay-pref.js?v=20261209a"></script>
 <script src="js/reader-chrome.js?v=20261202b"></script>
 <!-- 门户首页：卡片骨架在 HTML 里（静态），这里只填统计数字与「继续阅读」。
      排在 app.js 之后 —— 它要读 app.js 初始化出来的 state.books / state.recent。 -->
@@ -746,5 +746,11 @@
   else window.addEventListener('load', function(){ setTimeout(run, 1200); }, { once: true });
 })();
 </script>
+<!-- 岛屿（Preact + htm）构建产物：`npm run build:web` 生成到 public/dist/islands.js。
+     与 public/js 分开是刻意的 —— 那边是零构建模块与 240 个页面全局的地盘，
+     构建产物混进去会污染 globals 生成器与 qa-app-modules 的结构断言。
+     文件名不带哈希：远端优先热更新要求 URL 稳定，缓存失效交给部署动作。 -->
+<div id="island-root"></div>
+<script src="/dist/islands.js" defer></script>
 </body>
 </html>

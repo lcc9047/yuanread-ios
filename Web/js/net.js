@@ -458,11 +458,11 @@ async function repairBadHref(source,badHref,title){
 // 刻意不含「超时」——超时意味着站点真的慢（单次 75s），重试只会把等待放大 3 倍。
 const RETRYABLE_REQ_RE=/(请求失败：5\d\d|ERR_CONNECTION_CLOSED|ERR_CONNECTION_RESET|ECONNRESET|ECONNREFUSED|socket hang up|fetch failed|Failed to fetch)/i;
 const PROXY_DOWN_RE=/代理请求失败/;
-async function requestWithFallback(spec,base,vars={}){
+async function requestWithFallback(spec,base,vars={},headers=null){
   const hasWv=/webview/i.test(String(spec));
   let lastErr=null;
   for(let i=0;i<3;i++){
-    try{ return await SourceEngine.request(spec,base,vars); }
+    try{ return await SourceEngine.request(spec,base,vars,headers?{headers}:undefined); }
     catch(err){
       lastErr=err;
       const msg=String(err?.message||'');

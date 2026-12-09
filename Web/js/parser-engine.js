@@ -781,6 +781,19 @@ const SourceEngine = (() => {
     const lit = a.match(/^(['"])([\s\S]*)\1$/);
     return lit ? lit[2] : null;
   }
+  /* 剔除浏览器禁改的头（User-Agent / Cookie / Referer / Origin …）。
+   * 这些由浏览器或中继/服务端自己填，页面里设了也发不出去；留在 headers 对象里只会让人
+   * 以为「书源的 UA 生效了」。返回**新对象**，不改调用方的入参（书源对象常被直接复用）。 */
+  const FORBIDDEN_HEADERS = /^(user-agent|cookie|referer|origin|host|connection|content-length|accept-encoding|sec-.*)$/i;
+  function omitForbiddenHeaders(headers) {
+    const out = {};
+    for (const [k, v] of Object.entries(headers)) {
+      if (FORBIDDEN_HEADERS.test(k)) continue;
+      out[k] = v;
+    }
+    return out;
+  }
+
   function parseUrl(spec, baseUrl, vars = {}) {
     // 从末尾找到 `,{"..."` 形式的分割点，避免 URL 中本身含 `,{` 时被误截断。
     let urlPart = String(spec || '').trim(), optionPart = null;
@@ -889,6 +902,32 @@ const SourceEngine = (() => {
   async function request(spec, baseUrl, vars, reqOpts) {
     // 超时 75s（原 35s 过短）：服务端最坏链路约 57s（20s 直接 fetch 失败后降级 renderPage：goto 30s + 智能等待 6s + 浏览器就绪约 1s），另有 serial 串行队列排队叠加；75s 覆盖最坏链路并留出排队缓冲，避免前端先抛 signal timed out
     const opts = parseUrl(spec, baseUrl, vars);
+    /* 书源声明的 header 必须在这里兜底合上（2026-12-09）。
+     * 背景：`/api/fetch` 的转发层只认**服务端**那份书源（`data/sources.json`），而网页端的书源
+     * 是存在用户浏览器里的 —— 用户在书源面板里改 header、或导入一条服务端没有的源，转发层就拿不到。
+     * 七猫这类接口（`api-bc.wtzw.com` 搜索/详情、`api-ks.wtzw.com` 目录/正文）把 `sign`、`qm-params`
+     * 这些**空值头**也算进签名拼接串，少一个就是 44010102 / Unauthorized，症状是「搜得到、分类空白」。
+     * 所以：调用方没显式传 headers 时，用书源 header 补上；传了就以后者为准（正文链路显式传了）。
+     * 只在 opts.headers 缺失时合入 —— 显式 headers 是调用方的意图，不覆盖。 */
+    if (!opts.headers && baseUrl) {
+      try {
+        const list = typeof window !== 'undefined' && window.state && Array.isArray(window.state.sources) ? window.state.sources : [];
+        const key = String(baseUrl || '');
+        const st = list.find((s) => s && (s.bookSourceUrl === key || (key && s.bookSourceUrl && key.indexOf(s.bookSourceUrl) === 0)));
+        const h = st && st.header ? (typeof st.header === 'string' ? JSON.parse(st.header) : st.header) : null;
+        if (h && typeof h === 'object') opts.headers = h;
+      } catch { /* 书源 header 坏 JSON：当作没有，行为与引入本兜底之前一致 */ }
+    }
+    /* 浏览器把 User-Agent / Cookie / Referer 列为 forbidden header，页面 fetch 设不上去。
+     * 走中继时由中继补 UA（见 tools/local-relay.js 的 fixUserAgent）；走服务端时由
+     * buildUpstreamHeaders 补 —— 这里只需要别把它们混进来（混进来会被浏览器静默丢掉，
+     * 表面上「传了」，实际上游收到的是浏览器自己的 UA，排查时会误判成签名错）。 */
+    if (opts.headers && typeof opts.headers === 'object') {
+      /* 浏览器把 User-Agent / Cookie / Referer 列为 forbidden header：页面 fetch 设不上去，
+       * 混进来会被静默丢掉（表面上「传了」，上游收到的是浏览器自己的 UA，排查时会误判成签名错）。
+       * 走中继由 local-relay 补 UA（fixUserAgent），走服务端由 buildUpstreamHeaders 补。 */
+      opts.headers = omitForbiddenHeaders(opts.headers);
+    }
     // body 同样应用模板替换（如 {{java.encodeURI(key)}}），否则 POST 关键词恒为空 → 搜索无效
     const body = opts.body ? template(String(opts.body), vars) : undefined;
     /* webView 请求不能走扩展（扩展只发 HTTP，不渲染页面）。 */

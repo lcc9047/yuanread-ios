@@ -167,13 +167,32 @@ async function loadCategory(source,category){
     const webviewUrl=plainUrl+',{"webView":true}';
     const attempts=hasWebView?[rawUrl,plainUrl]:[rawUrl,webviewUrl];
     let response=null,cards=[];
+    /* ⚠️ 判定「解析出 0 本」时**不能只看主通道**：主通道（plain）、webView 兜底，两条都可能返回
+     * 0 本而其中一条其实拿到了数据。原实现只在 `cards.length` 时才 `break`，但 `response` 已经被
+     * 最后一次尝试覆盖 —— 抛「该分类没有书」时，真正的失败原因（例如主通道 401、兜底通道解析不出）
+     * 被这句假话盖掉了。实测 2026-12-09 七猫《热血》：站点返回 10 本，界面报「无法加载」。
+     * 现在逐通道保留**首个非空结果 + 各通道的错误**，全空时把真实原因一起报出来。
+     * `requestWithFallback` 里还带 header 注入（书源 header 是七猫这类签名接口的硬需求，
+     * 分类通道原先把 header 丢了，等于每次都被上游判成 401）。 */
+    let firstErr=null;
     for(const spec of attempts){
-      try{response=await requestWithFallback(spec,source.bookSourceUrl,{page:1});}
-      catch(err){if(spec===attempts[attempts.length-1])throw err;continue;}
-      cards=SourceEngine.list(response.raw,source.ruleExplore?.bookList,response.url);
+      /* 书源 header 只在这里取一次；net.js 的 sourceHeaderObj 是模块私有（不在全局契约里），
+       * 所以本文件自己解一遍 —— 解析失败当作没有，与 net.js 的语义一致。 */
+      let hdr=null;try{const h=source&&source.header;hdr=h?(typeof h==='object'?h:JSON.parse(String(h))):null;}catch{hdr=null;}
+      try{const r=await requestWithFallback(spec,source.bookSourceUrl,{page:1},hdr);response=r;}
+      catch(err){firstErr=firstErr||err;continue;}
+      try{cards=SourceEngine.list(response.raw,source.ruleExplore?.bookList,response.url);}catch{cards=[];}
       if(cards.length)break;
     }
-    if(!cards.length)throw new Error('该分类没有书（站点的列表是空的）。');
+    if(!cards.length&&!response&&firstErr)throw firstErr;
+    if(!cards.length&&!response)throw new Error('该分类没有书（站点的列表是空的）。');
+    if(!cards.length){
+      /* 拿到了响应却解析空：把 bookList 规则和响应体型写进报错 —— 「规则对不上」和「站点改版」
+       * 用户自己能分辨；只报「没有书」的话，永远只能靠猜。规则含 @js 段时沙箱可能被静默忽略。 */
+      const rule=String(source.ruleExplore?.bookList||'');
+      const hint=/@|<js>/i.test(rule)?'（bookList 规则里带 @js 脚本段，沙箱不可用时会被忽略）':'';
+      throw new Error(`该分类没有解析出书：规则 ${rule||'(空)'} 在响应里没有命中${hint}。响应 ${String(response.raw||'').length} 字节。`);
+    }
     /* ⚠️ 绝对化基准必须用 `finalUrl`（服务端 X-Final-URL，即**上游页面**地址），不能用 `response.url`
      * —— 后者是 `/api/fetch?url=…` 这个**代理端点自身**的地址，拿它当基准会把站点的相对路径（如
      * `/img/345013.jpg`）解析到本源（lcc1107.ltd）上，封面一律 404，而页面其它部分看起来完全正常。

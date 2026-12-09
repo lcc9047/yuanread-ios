@@ -17,7 +17,7 @@
 /* ⚠️ 导航委托必须**先**注册：init() 要等 IDB、`/api/sources` 与 saveSources()，慢网络下这个窗口能到秒级；
  * 窗口内点「浏览 / 搜索 / 书源」会因监听器还没挂上而**完全无反应**（点了没反应、且控制台零报错，最难查）。
  * bind() 只做监听注册与 .onclick 赋值，各处理器都在事件发生时才读 state，因此提前调用是安全的。 */
-async function init(){try{bind();await withTimeout(idb.open());await withTimeout(migrateFromLocalStorage());state.books=(await db.get('books')||[]).map(b=>b&&b.id?{...b,addedAt:b.addedAt||Date.now()}:{...b,id:b.id||crypto.randomUUID(),addedAt:Date.now()});state.sources=(await db.get('sources')||[sampleSource]).map(normalizeSource);state.preferences={...state.preferences,...await db.get('preferences')};state.recent=await withTimeout(db.getRecent(),5000,[])||[];
+async function init(){try{bind();await withTimeout(idb.open());await withTimeout(migrateFromLocalStorage());state.books=(await db.get('books')||[]).map(b=>b&&b.id?{...b,addedAt:b.addedAt||Date.now()}:{...b,id:b.id||crypto.randomUUID(),addedAt:Date.now()});state.sources=await restoreSources();state.preferences={...state.preferences,...await db.get('preferences')};state.recent=await withTimeout(db.getRecent(),5000,[])||[];
 /* 书源**只存本地**（2026-10-26 用户定调：不放入服务器）。
  * 真源 = 浏览器 IDB / localStorage；这里不再 GET /api/sources 做磁盘合并。
  * 服务端 data/sources.json 仍然保留，但只服务两件事：按 hostname 取请求头（Cookie/UA）、
@@ -231,8 +231,45 @@ async function goReader(){
   showPage('reader');
 }
 /* ===== 增量功能：T01 存储迁移 ===== */
-async function migrateFromLocalStorage(){const database=await idb.open();if(!database)return;// IDB 不可用：静默降级 localStorage
-try{if(localStorage.getItem('yuanread.migrated')==='1')return;const books=readLS('books'),sources=readLS('sources'),prefs=readLS('preferences');if(!books&&!sources&&!prefs){localStorage.setItem('yuanread.migrated','1');return;}if(Array.isArray(books)&&books.length){const existing=await idb.getAll('books');if(!existing||!existing.length)await idb.putAll('books',books.map((b,i)=>({...b,id:b.id||crypto.randomUUID(),addedAt:b.addedAt||(Date.now()-(books.length-i))})));}if(Array.isArray(sources)&&sources.length){const existing=await idb.getAll('sources');if(!existing||!existing.length)await idb.putAll('sources',sources.map(normalizeSource));}if(prefs&&typeof prefs==='object'){const existing=await idb.get('preferences','main');if(!existing)await idb.put('preferences',{key:'main',value:prefs});}localStorage.setItem('yuanread.migrated','1');}catch{/* 迁移失败不阻断：后续读取仍可降级 localStorage */}}
+async function migrateFromLocalStorage(){
+  /* 可重入的「IDB 空 → 用 localStorage 快照补」。
+   *
+   * 原实现有一次性的 `yuanread.migrated==='1'` 早退（2026-12-09 修）：IDB 被浏览器清掉
+   * （iOS Safari 的 7 天 ITP、用户清站点数据、换浏览器 profile）之后，标记还在、快照也在，
+   * 但因为「已经迁移过」直接 return —— 书源/书架明明有备份却不恢复，随后 init 里的
+   * saveSources() 把空集合写回 IDB，**备份也被覆盖成空**，等于把可恢复的状态永久删掉。
+   * 现在不靠标记做恢复判断：每个集合各自「IDB 为空且快照非空 → 补」，天然幂等。
+   * 快照里是空数组（用户真的删光了）时不补，语义与「从没存过」一致。 */
+  const database=await idb.open();if(!database)return;// IDB 不可用：静默降级 localStorage
+  try{
+    const books=readLS('books')||readLS('books-backup'),sources=readLS('sources')||readLS('sources-backup'),prefs=readLS('preferences');
+    if(Array.isArray(books)&&books.length){const existing=await idb.getAll('books');if(!existing||!existing.length)await idb.putAll('books',books.map((b,i)=>({...b,id:b.id||crypto.randomUUID(),addedAt:b.addedAt||(Date.now()-(books.length-i))})));}
+    if(Array.isArray(sources)&&sources.length){const existing=await idb.getAll('sources');if(!existing||!existing.length)await idb.putAll('sources',sources.map(normalizeSource));}
+    if(prefs&&typeof prefs==='object'){const existing=await idb.get('preferences','main');if(!existing)await idb.put('preferences',{key:'main',value:prefs});}
+    localStorage.setItem('yuanread.migrated','1');
+  }catch{/* 迁移失败不阻断：后续读取仍可降级 localStorage */}
+}
+
+/* 书源的读取顺序（2026-12-09）：IDB → localStorage 快照 → 示例源。
+ *
+ * 为什么不能只读 IDB：`db.get('sources')` 在 IDB 被清空后返回 `[]`（不是 null），
+ * 而 `[] || [sampleSource]` 会**留下空数组**（空数组是真值），接着 init 无条件调用
+ * saveSources() 把它写回 IDB 与 localStorage —— 用户的全部书源就这样变成 0 条，
+ * 且没有任何报错（界面看起来只是「书源没了」，像自己删的）。
+ * 所以这里显式按优先级回落，并且**只要拿到的不是空集合就立刻回写一份**，
+ * 让 IDB 与 localStorage 重新一致；两者都空才落到示例源。 */
+async function restoreSources(){
+  const fromIdb=await db.get('sources');
+  const fromLs=readLS('sources');
+  const pick=Array.isArray(fromIdb)&&fromIdb.length?fromIdb
+    :Array.isArray(fromLs)&&fromLs.length?fromLs
+    :[sampleSource];
+  const rows=pick.map(normalizeSource);
+  if(Array.isArray(fromIdb)&&!fromIdb.length&&Array.isArray(fromLs)&&fromLs.length){
+    console.warn('[书源] IDB 为空，已从本地快照恢复 '+fromLs.length+' 条（上次可能是浏览器清理了存储）');
+  }
+  return rows;
+}
 const UPDATE_CHECK_INTERVAL=10*60*1000;
 // 单本更新检查：重拉目录，按 href 增量对比；目录头部插入新章节时重新定位当前阅读位置，防止进度错位。
 async function checkBookUpdate(book){
@@ -261,21 +298,75 @@ async function checkBookUpdate(book){
   }
   return{ok:true,added};
 }
-// 全量检查：串行 + 1.5s 间隔（对站点友好），单本失败不阻断；结束后刷新书架并播报结果
-async function checkAllBookUpdates(manual=false){
-  const books=state.books.filter(b=>b.remote&&b.sourceUrl&&b.source);
-  if(!books.length){if(manual)updateStatusLine('书架上没有远程书籍，无需检查更新。',true);return;}
-  const now=Date.now();
-  let updated=0,failed=0,changed=false;
-  for(let i=0;i<books.length;i++){
-    const b=books[i];
-    if(!manual&&b.lastCheckAt&&now-b.lastCheckAt<UPDATE_CHECK_INTERVAL)continue;
-    updateStatusLine(`正在检查更新（${i+1}/${books.length}）：${b.title}…`);
-    try{const r=await checkBookUpdate(b);if(r.ok&&r.added>0){updated++;changed=true;}}catch{failed++;}
-    if(i<books.length-1)await new Promise(r=>setTimeout(r,1500));
+/* 检查更新的调度（2026-12-05 重写）：从「串行 + 每本固定等 1.5s」改成「小并发 + 只按站点限速」。
+ *
+ * 原来的 1.5s 是「对站点友好」的粗粒度手段：不管 20 本书来自 20 个不同站点、还是同一个站，
+ * 一律先等 1.5s —— 而书架上绝大多数是前者，等于白等 28 秒。现在只有**同一个站点**连续请求
+ * 才插入间隔，不同站点互不等待；全局并发 4（手机上一次检查的观感从「一分钟」降到「十几秒」）。
+ * 单本失败不阻断整轮、进度条持续更新，这两点与原实现一致。 */
+const UPDATE_CONCURRENCY = 4;
+const UPDATE_HOST_GAP_MS = 600;
+
+function hostOfUrl(url) {
+  try { return new URL(url, location.href).host; } catch { return ''; }
+}
+
+/* 同一 host 的请求串成一条链，链上前一个结束后再等 gapMs 才轮到下一个。
+ * 不同 host 各有一条链，互不阻塞 —— 这就是「按站点友好」而不是「全局限速」。 */
+function makeHostPacer(gapMs) {
+  const tail = new Map();
+  return function pace(host) {
+    if (!host) return Promise.resolve();
+    const prev = tail.get(host) || Promise.resolve();
+    tail.set(host, prev.then(() => new Promise((r) => setTimeout(r, gapMs))));
+    return prev;
+  };
+}
+
+/* 固定并发的工作池：不引第三方库，语义也足够 —— 每个 runner 自己从游标取下一个任务。 */
+async function runPool(items, limit, worker) {
+  let next = 0;
+  const runners = [];
+  const count = Math.max(1, Math.min(limit, items.length));
+  for (let k = 0; k < count; k++) {
+    runners.push((async () => {
+      for (;;) {
+        const i = next++;
+        if (i >= items.length) return;
+        await worker(items[i], i);
+      }
+    })());
   }
-  if(changed)renderBooks();
-  updateStatusLine(failed?`检查完成：${updated} 本书有新章节，${failed} 本检查失败。`:updated?`检查完成：${updated} 本书有新章节。`:'检查完成：所有书籍均为最新。',true);if(manual)logAct('book','book.update',`${books.length} 本远程书`,'ok',`${updated} 本有新章节，${failed} 本失败`);
+  await Promise.all(runners);
+}
+
+async function checkAllBookUpdates(manual = false) {
+  const books = state.books.filter((b) => b.remote && b.sourceUrl && b.source);
+  if (!books.length) { if (manual) updateStatusLine('书架上没有远程书籍，无需检查更新。', true); return; }
+  const now = Date.now();
+  /* 非手动触发时先按周期过滤，避免「每隔十分钟全量扫一遍」的常态开销；
+   * 手动点「检查更新」则无视周期，用户点它就是要现在查。 */
+  const todo = manual ? books : books.filter((b) => !(b.lastCheckAt && now - b.lastCheckAt < UPDATE_CHECK_INTERVAL));
+  if (!todo.length) { updateStatusLine('刚检查过，稍后再试。', true); return; }
+
+  const pace = makeHostPacer(UPDATE_HOST_GAP_MS);
+  let updated = 0, failed = 0, changed = false, done = 0;
+  const total = todo.length;
+
+  await runPool(todo, UPDATE_CONCURRENCY, async (b) => {
+    await pace(hostOfUrl(b.sourceUrl));
+    try {
+      const r = await checkBookUpdate(b);
+      if (r.ok && r.added > 0) { updated++; changed = true; }
+    } catch { failed++; }
+    done++;
+    /* 每两本刷一次状态行：并发下逐本刷只会让文字闪成马赛克，且 DOM 写入本身有成本。 */
+    if (done % 2 === 0 || done === total) updateStatusLine(`正在检查更新（${done}/${total}）…`);
+  });
+
+  if (changed) renderBooks();
+  updateStatusLine(failed ? `检查完成：${updated} 本书有新章节，${failed} 本检查失败。` : updated ? `检查完成：${updated} 本书有新章节。` : '检查完成：所有书籍均为最新。', true);
+  if (manual) logAct('book', 'book.update', `${books.length} 本远程书`, 'ok', `${updated} 本有新章节，${failed} 本失败`);
 }
 /* T24 后台启动的可达性守卫（2026-09-14 修）
  * admin-ui.js 在 index.html 里排在 app.js 之后（末尾才挂 window.AdminConsole），
