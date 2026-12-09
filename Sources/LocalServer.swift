@@ -9,8 +9,15 @@ import Network
 ///   · 自定义 scheme + `WKURLSchemeHandler` —— WebKit 对自定义 scheme 的 origin 处理不一致，
 ///     存储能不能用取决于系统版本，赌不起；
 ///   · 继续从服务器加载 —— 那就回到了「服务器不能挂、不能被墙」的老问题。
-/// 所以起一个只在回环监听的迷你 HTTP 服务：`http://127.0.0.1:<随机端口>`。
-/// 端口由系统分配（`NWListener(on: .any)`），不会和别的进程撞。
+/// 所以起一个只在回环监听的迷你 HTTP 服务：`http://127.0.0.1:<固定端口>`。
+///
+/// ⚠️ 端口**必须固定**（2026-12-09 修）。原实现是 `NWListener(on: .any)` 让系统每次分配，
+/// 理由写的是「不会和别的进程撞」，但漏掉了一条更要紧的事实：
+/// **WKWebView 的 localStorage / IndexedDB / Cookie 是按 origin 隔离的，而 origin 含端口。**
+/// 端口一变（冷启动重新分配），页面就是一个全新的站点 —— 书源、书架、登录 Cookie 全部读不到，
+/// 表现是「更新后账号掉了、书源也掉了」。书架因为还有云端同步会被拉回来，
+/// 于是只剩「书源 + 登录态」两样消失，症状极具误导性（会让人去怀疑服务器或浏览器清缓存）。
+/// 现在先试固定端口，被占用才回退到系统分配（回退时 origin 仍会变，但那是唯一能启动的选择）。
 ///
 /// 它只做两件事：
 ///   ① 静态：把 `Web/` 目录下的文件按 MIME 发出去；
@@ -41,10 +48,16 @@ final class LocalServer {
         "map": "application/json; charset=utf-8"
     ]
 
-    private let listener: NWListener
+    /// 固定端口。改它等于换 origin，等于让所有老用户的本地书源失联 —— 不要随手改。
+    private static let preferredPort: UInt16 = 48731
+
+    private var listener: NWListener
     private let webRoot: URL
     private let upstream: () -> URL
     private let queue = DispatchQueue(label: "yuanread.localserver")
+
+    /// 是否已经因为端口被占用回退过一次（只回退一次，避免失败循环）
+    private var didFallbackPort = false
 
     private(set) var port: UInt16 = 0
 
@@ -53,7 +66,14 @@ final class LocalServer {
         self.upstream = upstream
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
-        listener = try NWListener(using: params, on: .any)
+        /* 先钉死端口：origin（scheme+host+port）一旦变化，WebKit 会把页面当成另一个站点，
+         * 本地存储全部读不到。端口被占用时在 start() 的 .failed 分支回退一次。 */
+        if let fixed = NWEndpoint.Port(rawValue: Self.preferredPort) {
+            listener = try NWListener(using: params, on: fixed)
+        } else {
+            listener = try NWListener(using: params, on: .any)
+            didFallbackPort = true
+        }
     }
 
     func start(onReady: @escaping (UInt16) -> Void) {
@@ -68,6 +88,17 @@ final class LocalServer {
             case .failed(let error):
                 NSLog("[LocalServer] 监听失败：%@", error.localizedDescription)
                 self.listener.cancel()
+                /* 固定端口被占用 → 回退到系统分配，保证 App 至少能打开页面。
+                 * 这一次的 origin 会变，本地书源/登录态读不到（用户需重新登录并导入书源），
+                 * 但比「整个 App 打不开」好；只回退一次，不会来回抖动。 */
+                guard !self.didFallbackPort else { return }
+                self.didFallbackPort = true
+                let retryParams = NWParameters.tcp
+                retryParams.allowLocalEndpointReuse = true
+                guard let retry = try? NWListener(using: retryParams, on: .any) else { return }
+                NSLog("[LocalServer] 固定端口 %d 不可用，回退到系统分配（origin 会变）", Self.preferredPort)
+                self.listener = retry
+                self.start(onReady: onReady)
             default:
                 break
             }
