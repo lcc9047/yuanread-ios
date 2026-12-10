@@ -37,9 +37,6 @@ final class WebShellViewController: UIViewController {
     /// 打包进 App 的网页根目录（`Web/`）。为 nil 说明是旧包（没带前端），退回从服务器加载。
     private let bundledWebRoot = Bundle.main.url(forResource: "Web", withExtension: nil)
     private var localServer: LocalServer?
-    /// 是否已经从「远端」兜到「内置」过 —— 只兜一次，避免失败来回弹。
-    private var fellBackToBundle = false
-
     private lazy var webView: WKWebView = {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -97,40 +94,34 @@ final class WebShellViewController: UIViewController {
         loadInitial()
     }
 
-    /// 启动路径（2026-12-05 起是「远端优先 + 内置兜底」）：
-    ///   ① 先用 1.5s 探一下服务器：可达 ⇒ 直接加载线上页面（改前端不用重装 App）；
-    ///   ② 不可达 ⇒ 起本地服务，加载打包进来的 `Web/`（离线可用）。
-    /// 远端加载失败（DNS/超时/证书）时由 `didFailProvisionalNavigation` 再兜一次到内置。
+    /// 启动路径（2026-12-10 重写）：**origin 永远只有一个**，即本地固定端口。
+    ///
+    /// 原实现是「远端优先 + 内置兜底」：服务器可达就加载 `https://lcc1107.ltd`，不可达换 `Web/`。
+    /// 前端确实能热更，但 origin 会在两套之间跳 —— WebKit 的 localStorage / IndexedDB / Cookie
+    /// 按 origin 隔离，跳一次书源和登录态就全读不到（用户看到「账号掉了、书源也掉了」）。
+    ///
+    /// 现在：本地服务起在固定端口，页面文件来自 `WebUpdater.root`
+    /// （沙盒里的增量副本，没有则用 Bundle 内置），并在后台比对 `/api/web-manifest` 做增量下载。
+    /// 于是前端热更（不用重装）、离线可用（内置副本兜底）、数据稳定（origin 不变）同时成立。
     private func loadInitial() {
-        probeRemote { [weak self] reachable in
-            guard let self else { return }
-            if reachable {
-                self.loadBaseURL()
-            } else if let root = self.bundledWebRoot {
-                self.startLocalServer(root: root)
-            } else {
-                self.loadBaseURL()
-            }
-        }
+        startLocalServer(root: WebUpdater.shared.root)
+        refreshWebAssets()
     }
 
-    /// 只探测「能不能连上」，不下载页面：HEAD 请求 + 1.5s 超时，避免弱网下白等。
-    private func probeRemote(_ done: @escaping (Bool) -> Void) {
-        var request = URLRequest(url: ServerConfig.baseURL)
-        request.httpMethod = "HEAD"
-        request.timeoutInterval = 1.5
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        URLSession.shared.dataTask(with: request) { _, response, error in
-            let ok: Bool
-            if error != nil {
-                ok = false
-            } else if let http = response as? HTTPURLResponse {
-                ok = (200..<400).contains(http.statusCode)
-            } else {
-                ok = false
+    /// 后台检查前端是否有更新；有就重新起本地服务（同 origin，数据不动）。
+    private func refreshWebAssets() {
+        WebUpdater.shared.checkForUpdate { [weak self] changed, error in
+            guard let self else { return }
+            if let error {
+                NSLog("[YuanRead] 前端热更检查失败（不影响使用）：%@", error)
+                return
             }
-            DispatchQueue.main.async { done(ok) }
-        }.resume()
+            guard changed else { return }
+            NSLog("[YuanRead] 前端已更新到沙盒副本，重新加载（origin 不变）")
+            /* origin 还是 http://127.0.0.1:48731，所以这只是一次普通 reload：
+             * 新资源立刻生效，书源与登录态依然在。 */
+            self.startLocalServer(root: WebUpdater.shared.root)
+        }
     }
 
     private func startLocalServer(root: URL) {
@@ -532,15 +523,12 @@ extension WebShellViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         refreshControl.endRefreshing()
-        /* 远端页面根本没加载起来（离线、DNS 挂、证书过期）⇒ 兜到内置副本一次。
-         * 只兜一次：否则内置页面自己再失败会来回弹，比单纯报错更难排查。 */
-        let isLocal = (currentURL.host ?? "").hasPrefix("127.")
-        if !isLocal, !fellBackToBundle, let root = bundledWebRoot {
-            fellBackToBundle = true
-            NSLog("[YuanRead] 远端加载失败（%@），改用内置前端", error.localizedDescription)
-            startLocalServer(root: root)
-            return
-        }
+        /* ⚠️ 这里**不再**「失败就切到另一套 origin」（2026-12-10）。
+         * 原实现在远端加载失败时切到内置 `Web/`，等于把 origin 从 `https://lcc1107.ltd`
+         * 换成 `http://127.0.0.1:<port>` —— WebKit 的本地存储按 origin 隔离，一切换
+         * 书源与登录 Cookie 就读不到（用户看到「账号掉了、书源掉了」）。
+         * 现在 origin 只有一个（本地固定端口），加载失败就照实报错 + 给重试，
+         * 本地服务真起不来才由 startLocalServer 的 catch 兜。 */
         showOverlay(error.localizedDescription)
     }
 }
