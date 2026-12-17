@@ -537,6 +537,14 @@ extension WebShellViewController: WKNavigationDelegate {
 
 extension WebShellViewController: WKUIDelegate {
 
+    /// 相机/麦克风授权（2026-12-17）：网页 getUserMedia（实时扫码导入书源）需要。
+    /// 不实现这个回调时 WebKit 会直接拒绝 getUserMedia；这里放行，首次会由系统弹窗问是否允许源阅访问相机。
+    @available(iOS 15.0, *)
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.grant)
+    }
+
+
     func webView(_ webView: WKWebView,
                  createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction,
