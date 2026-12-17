@@ -1,0 +1,38 @@
+name: ios-ipa-fast
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/ios-ipa-fast.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+      - name: Build unsigned device ipa
+        run: |
+          set -euo pipefail
+          xcodebuild -project YuanRead.xcodeproj -scheme YuanRead -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tail -25
+          APP="build-device/Build/Products/Release-iphoneos/YuanRead.app"
+          /usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$APP/Info.plist"
+          rm -rf Payload YuanRead-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry YuanRead-unsigned.ipa Payload
+          shasum -a 256 YuanRead-unsigned.ipa | tee YuanRead-unsigned.ipa.sha256
+          du -h YuanRead-unsigned.ipa
+      - name: Upload unsigned ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: yuanread-ios-unsigned-ipa-fast
+          path: |
+            YuanRead-unsigned.ipa
+            YuanRead-unsigned.ipa.sha256
