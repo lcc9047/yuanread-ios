@@ -53,5 +53,9 @@
 	<string>用于在同一 Wi-Fi 下连接你自己电脑上运行的源阅服务。</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>用于扫描二维码导入书源。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于选择相册中的二维码图片导入书源。</string>
 </dict>
 </plist>
