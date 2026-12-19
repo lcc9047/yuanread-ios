@@ -381,7 +381,12 @@ final class LocalServer {
             }
             var extra: [String: String] = ["Accept-Ranges": "bytes"]
             if let cr = http.value(forHTTPHeaderField: "Content-Range") { extra["Content-Range"] = cr }
-            let type = upstreamType ?? Self.guessMediaType(url: finalURL)
+            /* 分片 CDN 常回 application/octet-stream（AVPlayer 对 TS 分片更认 video/mp2t）：
+             * 上游没给明确类型时按扩展名兜底。 */
+            var type = upstreamType ?? ""
+            if type.isEmpty || type.lowercased().contains("octet-stream") {
+                type = Self.guessMediaType(url: finalURL)
+            }
             self.respond(connection, status: http.statusCode, type: type,
                          body: request.method == "HEAD" ? Data() : body, extraHeaders: extra)
         }.resume()
