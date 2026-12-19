@@ -29,7 +29,7 @@ func expect(_ cond: Bool, _ msg: String) {
     print("PASS: \(msg)")
 }
 
-expect(out.contains("\n#EXTM3U\n"), "保留 #EXTM3U")
+expect(out.hasPrefix("#EXTM3U\n"), "保留 #EXTM3U")
 expect(out.contains("#EXTINF:4.0,"), "保留 #EXTINF")
 expect(out.contains("/api/hls?url=https%3A%2F%2Fcdn.example.com%2Fhls%2Fabc%2Fseg-1.ts" + encRef), "相对分片 → 同源链接")
 expect(out.contains("/api/hls?url=https%3A%2F%2Fcdn2.example.com%2Fseg-2.ts" + encRef), "绝对分片 → 同源链接")
