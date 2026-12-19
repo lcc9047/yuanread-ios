@@ -182,6 +182,12 @@ final class LocalServer {
     // MARK: - 路由
 
     private func route(_ request: Request, on connection: NWConnection) {
+        let pathOnly = request.path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+            .first.map(String.init) ?? ""
+        if pathOnly == "/api/hls" || pathOnly == "/api/img" {
+            handleMedia(request, on: connection)
+            return
+        }
         if request.path.hasPrefix("/api/") {
             proxy(request, on: connection)
         } else {
@@ -252,6 +258,149 @@ final class LocalServer {
         }.resume()
     }
 
+    // MARK: - 媒体代理（/api/hls、/api/img）
+
+    /* 手机侧媒体代理（2026-12-19）：
+     * Jable 这类片源要 Referer 才给真 m3u8（不带只回 10 秒占位 tip.ts），而页面 JS 设不了 Referer、
+     * WKWebView 的 <video> 也没法带自定义头。此前 `video.js` 在没有桌面扩展时把地址交给**服务器**
+     * `/api/hls` 代取 —— 视频流量全算服务器出网。现在在 App 内由本机服务直接取：清单里的分片/密钥
+     * 改写成同源 `/api/hls?url=…&ref=…`，AVPlayer 后续请求仍回到这里 ⇒ 全部走手机自己的网络。
+     * `/api/img`（漫画图床二进制代理）同一套：省掉手机→服务器→图床两跳。
+     * 边界与 NativeEgress 相同：只允许 http(s) + 公网域名（拒 IP 字面量与内网域）。 */
+
+    private static let mediaUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36"
+
+    /// 与 JS `encodeURIComponent` 一致的非保留字符集（`-_.!~*'()` 之外全部转义）。
+    private static let urlComponentAllowed: CharacterSet = {
+        var set = CharacterSet.alphanumerics
+        set.insert(charactersIn: "-_.!~*'()")
+        return set
+    }()
+
+    private static func queryItems(of path: String) -> [String: String] {
+        guard let mark = path.firstIndex(of: "?") else { return [:] }
+        let query = String(path[path.index(after: mark)...])
+        guard !query.isEmpty, let comps = URLComponents(string: "http://local/?" + query) else { return [:] }
+        var out: [String: String] = [:]
+        for item in comps.queryItems ?? [] {
+            if let value = item.value { out[item.name] = value }
+        }
+        return out
+    }
+
+    private static func isProxyable(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return false }
+        guard let host = url.host, NativeEgress.isPublicHost(host) else { return false }
+        return true
+    }
+
+    private static func looksLikePlaylist(url: URL, body: Data, contentType: String?) -> Bool {
+        if url.pathExtension.lowercased() == "m3u8" { return true }
+        if let ct = contentType?.lowercased(), ct.contains("mpegurl") { return true }
+        return String(decoding: body.prefix(48), as: UTF8.self).hasPrefix("#EXTM3U")
+    }
+
+    /// 把播放列表里的分片 / 密钥 / 变体地址改写成**同源** `/api/hls?url=…&ref=…`。
+    /// 解析基准必须用**最终响应 URL**（pumpres 会 302 到 CDN 随机域名，相对路径按最终域名才算得对）。
+    static func rewritePlaylist(_ text: String, base: URL, ref: String) -> String {
+        let refSuffix = ref.isEmpty ? "" : "&ref=" + (ref.addingPercentEncoding(withAllowedCharacters: urlComponentAllowed) ?? ref)
+        func localLink(_ raw: String) -> String {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let abs = URL(string: trimmed, relativeTo: base)?.absoluteURL else { return raw }
+            let scheme = abs.scheme?.lowercased() ?? ""
+            guard scheme == "https" || scheme == "http" else { return raw }
+            let enc = abs.absoluteString.addingPercentEncoding(withAllowedCharacters: urlComponentAllowed) ?? abs.absoluteString
+            return "/api/hls?url=" + enc + refSuffix
+        }
+        let uriPattern = try? NSRegularExpression(pattern: "URI=\"([^\"]+)\"")
+        let lines = text.components(separatedBy: "\n")
+        let out = lines.map { rawLine -> String in
+            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty { return rawLine }
+            if trimmed.hasPrefix("#") {
+                guard let re = uriPattern else { return rawLine }
+                let ns = rawLine as NSString
+                let matches = re.matches(in: rawLine, range: NSRange(location: 0, length: ns.length))
+                var result = rawLine
+                for match in matches.reversed() where match.numberOfRanges > 1 {
+                    let replacement = localLink(ns.substring(with: match.range(at: 1)))
+                    if let range = Range(match.range(at: 1), in: result) {
+                        result.replaceSubrange(range, with: replacement)
+                    }
+                }
+                return result
+            }
+            return localLink(trimmed)
+        }
+        return out.joined(separator: "\n")
+    }
+
+    private func handleMedia(_ request: Request, on connection: NWConnection) {
+        guard request.method == "GET" || request.method == "HEAD" else {
+            respond(connection, status: 405, type: "text/plain; charset=utf-8", body: Data("method not allowed".utf8))
+            return
+        }
+        let query = Self.queryItems(of: request.path)
+        guard let raw = query["url"], !raw.isEmpty, let target = URL(string: raw) else {
+            /* 旧式 `page=` / `meta=` 用法：本地不处理，仍转发服务器 */
+            proxy(request, on: connection)
+            return
+        }
+        guard Self.isProxyable(target) else {
+            respond(connection, status: 403, type: "text/plain; charset=utf-8", body: Data("只允许 http(s) 公网地址".utf8))
+            return
+        }
+        let isHls = !request.path.hasPrefix("/api/img")
+        let ref = query["ref"] ?? ""
+        var urlRequest = URLRequest(url: target)
+        urlRequest.httpMethod = "GET"
+        urlRequest.timeoutInterval = 25
+        urlRequest.setValue(Self.mediaUA, forHTTPHeaderField: "User-Agent")
+        if !ref.isEmpty { urlRequest.setValue(ref, forHTTPHeaderField: "Referer") }
+        if let range = request.headers["range"], !range.isEmpty { urlRequest.setValue(range, forHTTPHeaderField: "Range") }
+        urlRequest.setValue("*/*", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: urlRequest) { [weak self] data, response, error in
+            guard let self else { return }
+            if let error {
+                self.respond(connection, status: 502, type: "text/plain; charset=utf-8",
+                             body: Data("upstream error: \(error.localizedDescription)".utf8))
+                return
+            }
+            guard let http = response as? HTTPURLResponse else {
+                self.respond(connection, status: 502, type: "text/plain; charset=utf-8", body: Data("bad upstream response".utf8))
+                return
+            }
+            let body = data ?? Data()
+            let finalURL = http.url ?? target
+            let upstreamType = http.value(forHTTPHeaderField: "Content-Type")
+            if isHls, http.statusCode < 400, Self.looksLikePlaylist(url: finalURL, body: body, contentType: upstreamType) {
+                let text = String(decoding: body, as: UTF8.self)
+                let rewritten = Self.rewritePlaylist(text, base: finalURL, ref: ref)
+                self.respond(connection, status: 200, type: "application/vnd.apple.mpegurl", body: Data(rewritten.utf8))
+                return
+            }
+            var extra: [String: String] = ["Accept-Ranges": "bytes"]
+            if let cr = http.value(forHTTPHeaderField: "Content-Range") { extra["Content-Range"] = cr }
+            let type = upstreamType ?? Self.guessMediaType(url: finalURL)
+            self.respond(connection, status: http.statusCode, type: type,
+                         body: request.method == "HEAD" ? Data() : body, extraHeaders: extra)
+        }.resume()
+    }
+
+    private static func guessMediaType(url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "m3u8": return "application/vnd.apple.mpegurl"
+        case "ts": return "video/mp2t"
+        case "m4s", "mp4": return "video/mp4"
+        case "aac": return "audio/aac"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "png": return "image/png"
+        case "webp": return "image/webp"
+        case "gif": return "image/gif"
+        default: return "application/octet-stream"
+        }
+    }
+
     // MARK: - 响应
 
     private func respond(_ connection: NWConnection,
@@ -278,6 +427,7 @@ final class LocalServer {
         switch status {
         case 200: return "OK"
         case 204: return "No Content"
+        case 206: return "Partial Content"
         case 301: return "Moved Permanently"
         case 302: return "Found"
         case 304: return "Not Modified"

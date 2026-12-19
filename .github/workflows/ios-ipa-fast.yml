@@ -17,6 +17,13 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
+      - name: HLS 重写逻辑自检（本机媒体代理）
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/hls-check
+          cp tools/check_hls_rewrite.swift /tmp/hls-check/main.swift
+          swiftc -O -o /tmp/hls-check/check Sources/LocalServer.swift Sources/NativeEgress.swift /tmp/hls-check/main.swift
+          /tmp/hls-check/check
       - name: Build unsigned device ipa
         run: |
           set -euo pipefail

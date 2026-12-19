@@ -128,7 +128,8 @@ final class NativeEgress: NSObject {
 
     // MARK: - 判据
 
-    private static func isPublicHost(_ host: String) -> Bool {
+    /// 供 LocalServer 的媒体代理复用同一套主机判据（/api/hls、/api/img）。
+    static func isPublicHost(_ host: String) -> Bool {
         let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         if h.isEmpty { return false }
         /* 纯 IP 字面量一律拒：书源用 IP 极罕见，而放开它要处理十进制/十六进制等一整类变体 */
