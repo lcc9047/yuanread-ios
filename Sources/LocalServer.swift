@@ -253,6 +253,15 @@ final class LocalServer {
             var extra: [String: String] = [:]
             if let type = http?.value(forHTTPHeaderField: "Content-Type") { extra["X-Upstream-Type"] = type }
             if let final = http?.url?.absoluteString { extra["X-Final-URL"] = final }
+            /* 2026-12-23：转发上游 Set-Cookie（登录会话 yr_session）—— 此前只挑 Content-Type/Final-URL，
+             * Cookie 被吃掉 ⇒ 登录后一刷新 /api/account/me 就是 401，用户看到「账号被清掉」。
+             * 页面 origin 是 http://127.0.0.1:<port>（非 HTTPS），上游给的 `Secure` 会被 WebKit 拒收 ⇒
+             * 这一层回环去掉 Secure，其余属性（Path/HttpOnly/SameSite/Max-Age）原样保留。 */
+            if let sc = http?.value(forHTTPHeaderField: "Set-Cookie"), !sc.isEmpty {
+                extra["Set-Cookie"] = sc
+                    .replacingOccurrences(of: "; Secure", with: "", options: [.caseInsensitive])
+                    .replacingOccurrences(of: ";Secure", with: "", options: [.caseInsensitive])
+            }
             self.respond(connection, status: status, type: "application/json; charset=utf-8",
                          body: data ?? Data(), extraHeaders: extra)
         }.resume()
