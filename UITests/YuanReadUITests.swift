@@ -53,6 +53,17 @@ final class YuanReadUITests: XCTestCase {
         return value
     }
 
+    func testReadingNavigationSurvivesBackgrounding() throws {
+        let web = webView()
+        let novel = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "小说")).firstMatch
+        let search = web.buttons["nav-search"].firstMatch
+        if novel.waitForExistence(timeout: 15) && novel.isHittable { novel.tap() }
+        XCTAssertTrue(search.waitForExistence(timeout: 60))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(search.waitForExistence(timeout: 60), "返回前台后阅读导航未恢复")
+    }
+
     func testSearchToReadingFlow() throws {
         let web = webView()
 

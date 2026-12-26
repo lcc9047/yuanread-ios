@@ -2,7 +2,7 @@ name: ios-ipa-fast
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ios-ipa-test-4961bf7 ]
     paths:
       - '.github/workflows/ios-ipa-fast.yml'
   workflow_dispatch:

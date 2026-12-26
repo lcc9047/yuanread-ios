@@ -33,30 +33,39 @@ enum ServerConfig {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        var text = trimmed
-        if !text.contains("://") {
-            text = "https://" + text
-        }
-        guard let url = URL(string: text), let host = url.host, !host.isEmpty else { return nil }
-
-        let repaired = isLoopbackOrLAN(host) && url.scheme == "https" ? swapToHTTP(url) : url
-        return repaired
+        let hasScheme = trimmed.contains("://")
+        let text = hasScheme ? trimmed : "https://" + trimmed
+        guard let parts = URLComponents(string: text), let host = parts.host, !host.isEmpty,
+              let scheme = parts.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              parts.user == nil, parts.password == nil, let url = parts.url else { return nil }
+        if !hasScheme && isLoopbackOrLAN(host) { return swapToHTTP(url) }
+        guard scheme == "https" || isLoopbackOrLAN(host) else { return nil }
+        return url
     }
 
     static func isInApp(_ url: URL) -> Bool {
-        guard let host = url.host?.lowercased() else { return false }
-        if builtinHosts.contains(host) { return true }
-        if host == "localhost" { return true }
-        if let baseHost = baseURL.host?.lowercased(), host == baseHost { return true }
-        return isLoopbackOrLAN(host)
+        guard let host = url.host?.lowercased(), let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme), url.user == nil, url.password == nil else { return false }
+        let base = baseURL
+        func port(_ url: URL) -> Int { url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80) }
+        if host == base.host?.lowercased() && scheme == base.scheme?.lowercased() && port(url) == port(base) { return true }
+        return builtinHosts.contains(host) && scheme == "https" && port(url) == 443
     }
 
     private static func isLoopbackOrLAN(_ host: String) -> Bool {
-        return host.hasPrefix("127.")
-            || host.hasPrefix("192.168.")
-            || host.hasPrefix("10.")
-            || host.hasPrefix("172.16.")
-            || host == "localhost"
+        let normalized = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if normalized == "localhost" || normalized == "::1" { return true }
+        let parts = normalized.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        let octets = parts.compactMap { part -> Int? in
+            guard !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let value = Int(part), (0...255).contains(value) else { return nil }
+            return value
+        }
+        guard octets.count == 4 else { return false }
+        return octets[0] == 127 || octets[0] == 10
+            || (octets[0] == 192 && octets[1] == 168)
+            || (octets[0] == 172 && (16...31).contains(octets[1]))
     }
 
     private static func swapToHTTP(_ url: URL) -> URL {

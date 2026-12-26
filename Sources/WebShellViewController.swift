@@ -1,6 +1,16 @@
 import UIKit
 import WebKit
 
+private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
+    }
+}
+
 /// 源阅 iOS 壳：一个 WKWebView 容器，加载同一套 Web 前端。
 /// 前端更新后 App 无需重装即生效；这里只负责容器该管的事：外链、刷新、失败兜底、地址切换，
 /// 以及「跟随页面主题」的状态栏与容器底色。
@@ -42,13 +52,21 @@ final class WebShellViewController: UIViewController {
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.userContentController = self.userContentController
-        self.userContentController.add(self, name: Self.chromeBridgeName)
+        self.userContentController.add(WeakScriptHandler(self), name: Self.chromeBridgeName)
         /* 抓取桥：documentStart 注入，必须在 parser-engine 之前把 window.fetch 包好 ——
          * 晚一步的话页面拿到的已经是原生 fetch，再改它就没用了。 */
         self.userContentController.addScriptMessageHandler(
             self.egress, contentWorld: .page, name: NativeEgress.handlerName)
         self.userContentController.addUserScript(WKUserScript(
             source: NativeEgress.bridgeScript(bundled: self.bundledWebRoot != nil),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true))
+        self.userContentController.addUserScript(WKUserScript(
+            source: """
+            window.__YREAD_IOS_SHELL__ = true;
+            if (document.documentElement) { document.documentElement.dataset.shell = 'ios'; }
+            else { document.addEventListener('DOMContentLoaded', function () { document.documentElement.dataset.shell = 'ios'; }, {once:true}); }
+            """,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true))
         self.userContentController.addUserScript(WKUserScript(
@@ -75,10 +93,14 @@ final class WebShellViewController: UIViewController {
     private let overlayTitle = UILabel()
     private let overlayDetail = UILabel()
     private var progressObservation: NSKeyValueObservation?
+    private var recoveryAttempts = 0
+    private var lastRecovery: Date?
+    private var needsRecovery = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle { statusBarStyle }
 
     deinit {
+        NotificationCenter.default.removeObserver(self)
         userContentController.removeScriptMessageHandler(forName: Self.chromeBridgeName)
         userContentController.removeScriptMessageHandler(forName: NativeEgress.handlerName)
         localServer?.stop()
@@ -91,6 +113,8 @@ final class WebShellViewController: UIViewController {
         setupOverlay()
         setupAddressGesture()
         observeProgress()
+        NotificationCenter.default.addObserver(self, selector: #selector(appBecameActive),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
         loadInitial()
     }
 
@@ -198,7 +222,7 @@ final class WebShellViewController: UIViewController {
         let stack = UIStackView(arrangedSubviews: [
             overlayTitle,
             overlayDetail,
-            makeButton("重试") { [weak self] in self?.loadBaseURL() },
+            makeButton("重试") { [weak self] in self?.retryLoad() },
             makeButton("改地址") { [weak self] in self?.promptForAddress() },
             makeButton("用 Safari 打开") { [weak self] in
                 guard let url = self?.currentURL else { return }
@@ -424,7 +448,24 @@ final class WebShellViewController: UIViewController {
     // MARK: - 加载
 
     @objc private func doReload() {
-        webView.reload()
+        retryLoad()
+    }
+
+    @objc private func appBecameActive() {
+        if needsRecovery { retryLoad() }
+    }
+
+    private func isShellURL(_ url: URL) -> Bool {
+        if url.scheme?.lowercased() == "http", url.host == "127.0.0.1",
+           let port = localServer?.port, port != 0, url.port == Int(port) { return true }
+        return ServerConfig.isInApp(url)
+    }
+
+    private func retryLoad() {
+        hideOverlay()
+        needsRecovery = false
+        if let url = webView.url, isShellURL(url), webView.reload() != nil { return }
+        webView.load(URLRequest(url: currentURL, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
     }
 
     private func load(_ url: URL) {
@@ -438,6 +479,7 @@ final class WebShellViewController: UIViewController {
     }
 
     private func showOverlay(_ message: String) {
+        overlay.layer.removeAllAnimations()
         overlayDetail.text = message
         overlay.isHidden = false
         UIView.animate(withDuration: 0.2) { self.overlay.alpha = 1 }
@@ -445,8 +487,9 @@ final class WebShellViewController: UIViewController {
 
     private func hideOverlay() {
         guard !overlay.isHidden else { return }
+        overlay.layer.removeAllAnimations()
         UIView.animate(withDuration: 0.15, animations: { self.overlay.alpha = 0 }) { _ in
-            self.overlay.isHidden = true
+            if self.overlay.alpha == 0 { self.overlay.isHidden = true }
         }
     }
 
@@ -494,14 +537,18 @@ extension WebShellViewController: WKNavigationDelegate {
 
         let scheme = (url.scheme ?? "").lowercased()
         if scheme != "http" && scheme != "https" {
-            UIApplication.shared.open(url)
+            if scheme == "about" && url.absoluteString == "about:blank" && navigationAction.targetFrame?.isMainFrame == false {
+                decisionHandler(.allow)
+                return
+            }
+            if navigationAction.navigationType == .linkActivated { Self.openExternalLink(url) }
             decisionHandler(.cancel)
             return
         }
 
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? false
-        if isMainFrame && !ServerConfig.isInApp(url) {
-            UIApplication.shared.open(url)
+        if isMainFrame && !isShellURL(url) {
+            if navigationAction.navigationType == .linkActivated { Self.openExternalLink(url) }
             decisionHandler(.cancel)
             return
         }
@@ -510,6 +557,8 @@ extension WebShellViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        needsRecovery = false
+        if let url = webView.url, isShellURL(url) { currentURL = url }
         refreshControl.endRefreshing()
         progressBar.isHidden = true
         hideOverlay()
@@ -518,18 +567,35 @@ extension WebShellViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         refreshControl.endRefreshing()
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        needsRecovery = true
+        progressBar.isHidden = true
         showOverlay(error.localizedDescription)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         refreshControl.endRefreshing()
-        /* ⚠️ 这里**不再**「失败就切到另一套 origin」（2026-12-10）。
-         * 原实现在远端加载失败时切到内置 `Web/`，等于把 origin 从 `https://lcc1107.ltd`
-         * 换成 `http://127.0.0.1:<port>` —— WebKit 的本地存储按 origin 隔离，一切换
-         * 书源与登录 Cookie 就读不到（用户看到「账号掉了、书源掉了」）。
-         * 现在 origin 只有一个（本地固定端口），加载失败就照实报错 + 给重试，
-         * 本地服务真起不来才由 startLocalServer 的 catch 兜。 */
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        needsRecovery = true
+        progressBar.isHidden = true
         showOverlay(error.localizedDescription)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        needsRecovery = true
+        if let last = lastRecovery, Date().timeIntervalSince(last) > 60 { recoveryAttempts = 0 }
+        guard recoveryAttempts < 2 else {
+            showOverlay("页面进程已退出，请重试。")
+            return
+        }
+        recoveryAttempts += 1
+        lastRecovery = Date()
+        retryLoad()
+    }
+
+    private static func openExternalLink(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased(), ["https", "http", "mailto", "tel"].contains(scheme) else { return }
+        UIApplication.shared.open(url)
     }
 }
 
@@ -549,8 +615,12 @@ extension WebShellViewController: WKUIDelegate {
                  createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = navigationAction.request.url {
-            UIApplication.shared.open(url)
+        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
+            if isShellURL(url) {
+                webView.load(URLRequest(url: url))
+            } else {
+                Self.openExternalLink(url)
+            }
         }
         return nil
     }
@@ -563,6 +633,8 @@ extension WebShellViewController: WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         guard message.name == Self.chromeBridgeName,
+              message.frameInfo.isMainFrame,
+              let url = message.frameInfo.request.url, isShellURL(url),
               let payload = message.body as? [String: Any],
               let raw = payload["bg"] as? String,
               let color = Self.parseCSSColor(raw) else { return }
