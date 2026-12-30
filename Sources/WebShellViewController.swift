@@ -9,6 +9,15 @@ final class WebShellViewController: UIViewController {
     /// paper 主题的 --paper（styles.css 的 :root），与启动屏底色同值 ⇒ 从启动到首屏不闪白。
     private static let paperColor = UIColor(red: 248 / 255, green: 244 / 255, blue: 235 / 255, alpha: 1)
     private static let chromeBridgeName = "yuanreadChrome"
+    /// 阅读进度桥：网页每次保存进度推到这里，原生同步落盘；启动时再注入回网页。
+    /// 进度由原生持有（与主流小说 App 一致），不依赖 WebKit 的 IDB/localStorage 存活。
+    private static let progressBridgeName = "yuanreadProgress"
+    private static let progressFile: URL? = {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        let dir = base.appendingPathComponent("YuanRead", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("readerSpot.json")
+    }()
 
     private var currentURL: URL = ServerConfig.baseURL
     private var statusBarStyle: UIStatusBarStyle = .darkContent
@@ -43,6 +52,13 @@ final class WebShellViewController: UIViewController {
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.userContentController = self.userContentController
         self.userContentController.add(self, name: Self.chromeBridgeName)
+        if let stored = Self.storedProgressScript() {
+            self.userContentController.addUserScript(WKUserScript(
+                source: stored,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true))
+        }
+        self.userContentController.add(self, name: Self.progressBridgeName)
         /* 抓取桥：documentStart 注入，必须在 parser-engine 之前把 window.fetch 包好 ——
          * 晚一步的话页面拿到的已经是原生 fetch，再改它就没用了。 */
         self.userContentController.addScriptMessageHandler(
@@ -80,6 +96,7 @@ final class WebShellViewController: UIViewController {
 
     deinit {
         userContentController.removeScriptMessageHandler(forName: Self.chromeBridgeName)
+        userContentController.removeScriptMessageHandler(forName: Self.progressBridgeName)
         userContentController.removeScriptMessageHandler(forName: NativeEgress.handlerName)
         localServer?.stop()
     }
@@ -91,7 +108,44 @@ final class WebShellViewController: UIViewController {
         setupOverlay()
         setupAddressGesture()
         observeProgress()
+        NotificationCenter.default.addObserver(self, selector: #selector(flushReaderProgress),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(flushReaderProgress),
+                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(pageBecameActive),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
         loadInitial()
+    }
+
+    /// 切后台时派发 `pagehide`，触发网页层 `checkpointReader`（保存章节 + 段内偏移 + 阅读会话）；
+    /// 网页随即把最新位置推给 `yuanreadProgress`，原生落盘（平时滚动防抖时也在持续推）。
+    @objc private func flushReaderProgress() {
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('pagehide')); true", completionHandler: nil)
+    }
+
+    /// 回到前台时派发 `pageshow`，复位网页层的 checkpoint 锁（`readerCheckpointed`）。
+    @objc private func pageBecameActive() {
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('pageshow')); true", completionHandler: nil)
+    }
+
+    /// 启动注入脚本：把上次原生落盘的阅读位置挂到 `window.__YR_NATIVE_SPOT__`。
+    /// 网页端 `init()` 会拿它和 localStorage 快照比时间戳取较新的那份（坏文件/非对象一律不注入）。
+    private static func storedProgressScript() -> String? {
+        guard let url = progressFile, let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data), obj is [String: Any],
+              let text = String(data: data, encoding: .utf8), !text.isEmpty else { return nil }
+        let safe = text
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+        return "window.__YR_NATIVE_SPOT__ = \(safe);"
+    }
+
+    /// 网页推来的进度对象：原子写落盘（临时文件 + rename，同主流 App 的本地持久化做法）。
+    private func persistProgress(_ body: Any) {
+        guard JSONSerialization.isValidJSONObject(body),
+              let data = try? JSONSerialization.data(withJSONObject: body),
+              let url = Self.progressFile else { return }
+        try? data.write(to: url, options: .atomic)
     }
 
     /// 启动路径（2026-12-10 重写）：**origin 永远只有一个**，即本地固定端口。
@@ -562,6 +616,14 @@ extension WebShellViewController: WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == Self.progressBridgeName {
+            guard message.frameInfo.isMainFrame,
+                  let payload = message.body as? [String: Any] else { return }
+            if let url = message.frameInfo.request.url, ServerConfig.isInApp(url) {
+                persistProgress(payload)
+            }
+            return
+        }
         guard message.name == Self.chromeBridgeName,
               let payload = message.body as? [String: Any],
               let raw = payload["bg"] as? String,

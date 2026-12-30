@@ -1,4 +1,5 @@
 name: ios-ipa-fast
+# 2026-12-30 重新打包：原生阅读进度持有修复
 
 on:
   push:
